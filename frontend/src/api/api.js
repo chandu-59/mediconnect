@@ -1,0 +1,106 @@
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+
+async function http(url, options = {}) {
+  const token = localStorage.getItem("token");
+
+  const headers = {
+    ...(options.headers || {}),
+    "Content-Type": "application/json",
+  };
+
+  // Add Authorization header if token exists and URL is not login/signup
+  if (
+    token &&
+    !url.includes("/patients/login/") &&
+    !url.includes("/patients/register/") &&
+    !url.includes("/doctors/login/") &&
+    !url.includes("/doctors/register/")
+  ) {
+    headers["Authorization"] = `Bearer ${token}`;
+  }
+
+  const res = await fetch(url, { ...options, headers });
+
+  if (!res.ok) {
+    const text = await res.text();
+    throw new Error(text || res.statusText);
+  }
+  return res.json();
+}
+
+export const Api = {
+  // --- Patient Auth ---
+  login(data) {
+    return http(`${API_BASE}/patients/login/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }).then((res) => {
+      localStorage.setItem("access", res.access);
+      localStorage.setItem("refresh", res.refresh);
+      localStorage.setItem("user", JSON.stringify(res.user));
+      return res;
+    });
+  },
+
+  signup(data) {
+    return http(`${API_BASE}/patients/register/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  // --- Doctor Auth ---
+  loginDoctor(data) {
+    return http(`${API_BASE}/doctors/login/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    }).then((res) => {
+      localStorage.setItem("access", res.access);
+      localStorage.setItem("refresh", res.refresh);
+      localStorage.setItem("user", JSON.stringify(res.user));
+      return res;
+    });
+  },
+
+  signupDoctor(data) {
+    //add role to data
+    data.role = "doctor";
+    return http(`${API_BASE}/patients/register/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  // --- Doctors ---
+  listDoctors() {
+    return http(`${API_BASE}/doctors/`);
+  },
+  createDoctor(data) {
+    return http(`${API_BASE}/doctors/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  // --- Patients ---
+  listPatients() {
+    return http(`${API_BASE}/patients/patients/`);
+  },
+  createPatient(data) {
+    return http(`${API_BASE}/patients/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  // --- Appointments ---
+  listAppts() {
+    return http(`${API_BASE}/appointments/`);
+  },
+  createAppt(data) {
+    return http(`${API_BASE}/appointments/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+};

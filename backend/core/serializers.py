@@ -1,0 +1,31 @@
+from rest_framework import serializers
+from .models import Doctor,  Availability, Appointment
+
+class AvailabilitySerializer(serializers.ModelSerializer):
+    doctor_name = serializers.CharField(source='doctor.__str__', read_only=True)
+
+    class Meta:
+        model = Availability
+        fields = ['id','doctor','doctor_name','weekday','start_time','end_time','is_active']
+
+class DoctorSerializer(serializers.ModelSerializer):
+    availabilities = AvailabilitySerializer(many=True, read_only=True)
+    whatsapp = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Doctor
+        fields = ['id','first_name','last_name','phone','email','speciality','bio','is_active','availabilities','whatsapp']
+
+    def get_whatsapp(self, obj):
+        return obj.whatsapp_link()
+
+
+
+class AppointmentSerializer(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source='patient.__str__', read_only=True)
+    doctor_name = serializers.CharField(source='doctor.__str__', read_only=True)
+
+    class Meta:
+        model = Appointment
+        fields = ['id','patient','patient_name','doctor','doctor_name','scheduled_at','reason','status','created_at']
+        read_only_fields = ['created_at']

@@ -1,0 +1,34 @@
+# MediConnect 
+
+MediConnect is a minimal full‑stack template for a clinic: manage **Patients, Doctors, Availability, Appointments**, and contact doctors via **WhatsApp**.
+
+- Backend: **Django + Django REST Framework** (SQLite in dev)
+- Frontend: **React + Vite**
+
+## Quick Start
+
+### 1) Backend
+```bash
+cd backend
+python -m venv venv
+# Windows: venv\Scripts\activate  |  macOS/Linux: source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+python manage.py migrate
+python manage.py createsuperuser  # optional
+python manage.py runserver  # runs at http://127.0.0.1:8000
+```
+
+### 2) Frontend
+```bash
+cd ../frontend
+npm install
+cp .env.example .env
+npm run dev  # usually http://127.0.0.1:5173
+```
+
+Open the app in the browser. The frontend expects the API at `http://127.0.0.1:8000` by default.
+
+## Notes
+- WhatsApp linking uses `https://wa.me/<digits>?text=...`.
+- For production, use Postgres, HTTPS, authentication, and stricter CORS.
