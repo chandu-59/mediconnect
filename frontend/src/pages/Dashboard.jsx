@@ -388,14 +388,14 @@ const handleContact = async (appt) => {
                           </td>
                           <td>
                             <button
-  className="icon-btn whatsapp-btn"
-  onClick={() => handleContact(a)}
-  aria-label={`Contact ${a.doctor_name} on WhatsApp`}
-  title={`Contact ${a.doctor_name} on WhatsApp`}
-  disabled={!!saving[a.id]}
->
-  <WhatsappIcon size={20} variant="filled" />
-</button>
+                            className="icon-btn whatsapp-btn"
+                            onClick={() => handleContact(a)}
+                            aria-label={`Contact ${a.doctor_name} on WhatsApp`}
+                            title={`Contact ${a.doctor_name} on WhatsApp`}
+                            disabled={!!saving[a.id]}
+                          >
+                            <WhatsappIcon size={20} variant="filled" />
+                          </button>
 
                           </td>
                         </tr>
