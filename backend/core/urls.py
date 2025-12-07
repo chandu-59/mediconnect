@@ -1,5 +1,5 @@
 from rest_framework import routers
-from .views import DoctorViewSet, AppointmentViewSet, AvailabilityViewSet, create_doctor
+from .views import DoctorViewSet, AppointmentViewSet, AvailabilityViewSet, CreateDoctorView
 from django.urls import path
 
 router = routers.DefaultRouter()
@@ -10,6 +10,6 @@ router.register('availabilities', AvailabilityViewSet, basename='availabilities'
 
 urlpatterns = router.urls
 
-urlpatterns += [
-    path('create_doctor/', create_doctor.as_view({'post': 'create_doctor'}), name='create-doctor'),
+urlpatterns = router.urls + [
+    path('create_doctor/', CreateDoctorView.as_view({'post': 'create_doctor'}), name='create-doctor'),
 ]

@@ -12,9 +12,23 @@ class RegisterView(generics.CreateAPIView):
     permission_classes = [AllowAny]  # ✅ No auth required
 
     def create(self, request, *args, **kwargs):
+
+        if request.data.get("role") == "doctor":
+            
+            # create a doctor model with the details from request.data and link the user to it
+            from core.models import Doctor
+            print("Creating doctor profile...", request.data)
+            Doctor.objects.create(
+                first_name=request.data.get("first_name"),
+                last_name=request.data.get("last_name"),
+                phone=request.data.get("phone"),
+                email=request.data.get("email"),
+                speciality= "Homoeopath" , #request.data.get("specialization"),
+            )
+
         phone = request.data.pop("phone")
         password = request.data.pop("password")
-
+        name = request.data.pop("first_name", "") + " " + request.data.pop("last_name", "")
         if not phone or not password:
             return Response(
                 {"error": "Phone and password are required."},
@@ -27,14 +41,7 @@ class RegisterView(generics.CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = User.objects.create_user(phone=phone, password=password, **request.data)
-        if request.data.get("role") == "doctor":
-            user.role = "doctor"
-            user.save()
-            # create a doctor model with the details from request.data and link the user to it
-            from core.models import Doctor
-            print(request.data)
-            Doctor.objects.create(user=user, **request.data)
+        user = User.objects.create_user(name = name, phone=phone, password=password, **request.data)
             
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 

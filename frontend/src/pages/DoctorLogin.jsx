@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import "../styles/LoginPage.css";
 
 export default function DoctorLoginPage() {
-  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const { loginDoctor } = useAuth(); // <-- make sure you add this in AuthContext
   const navigate = useNavigate();
@@ -14,8 +14,8 @@ export default function DoctorLoginPage() {
     e.preventDefault();
     setError("");
     try {
-      await loginDoctor(email, password);
-      navigate("/doctor-dashboard"); // doctor has a different dashboard
+      await loginDoctor(phone, password);
+      navigate("/dashboard"); // doctor has a different dashboard
     } catch (err) {
       setError("Invalid email or password");
     }
@@ -30,10 +30,10 @@ export default function DoctorLoginPage() {
 
         <form className="login-form" onSubmit={handleSubmit}>
           <input
-            type="email"
-            placeholder="📧 Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            type="phone"
+            placeholder="📞 Phone Number"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
             required
           />
           <input
@@ -54,6 +54,15 @@ export default function DoctorLoginPage() {
             Sign up
           </a>
         </p>
+
+        <p className="signup-text">
+          Trying to login as a patient{" "}
+          <a href="/" className="signup-link">
+            Login as Patient
+          </a>
+        </p>
+
+
       </div>
     </div>
   );

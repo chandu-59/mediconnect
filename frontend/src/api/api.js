@@ -51,7 +51,7 @@ export const Api = {
 
   // --- Doctor Auth ---
   loginDoctor(data) {
-    return http(`${API_BASE}/doctors/login/`, {
+    return http(`${API_BASE}/patients/login/`, {
       method: "POST",
       body: JSON.stringify(data),
     }).then((res) => {
@@ -72,8 +72,13 @@ export const Api = {
   },
 
   // --- Doctors ---
+
+  
   listDoctors() {
     return http(`${API_BASE}/doctors/`);
+  },
+  listDoctorbyId(id) {
+    return http(`${API_BASE}/doctors/${id}/`);
   },
   createDoctor(data) {
     return http(`${API_BASE}/doctors/`, {
@@ -103,4 +108,11 @@ export const Api = {
       body: JSON.stringify(data),
     });
   },
+  updateAppt(id, data) {
+    return http(`${API_BASE}/appointments/${id}/`, {
+      method: "PUT",
+      body: JSON.stringify(data),
+    });
+  }
 };
+

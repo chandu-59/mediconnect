@@ -4,7 +4,8 @@ import { useNavigate } from "react-router-dom";
 import "../styles/LoginPage.css";
 
 export default function DoctorSignupPage() {
-  const [name, setName] = useState("");
+  const [name, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [specialization, setSpecialization] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
@@ -17,7 +18,13 @@ export default function DoctorSignupPage() {
     e.preventDefault();
     setError("");
     try {
-      await signupDoctor({ name, specialization, email, password, phone });
+      await signupDoctor({
+        first_name: name,
+        last_name: lastName,
+        email,
+        password,
+        phone,
+      });
       navigate("/doctor-dashboard");
     } catch (err) {
       setError("Signup failed. Please try again.");
@@ -34,9 +41,17 @@ export default function DoctorSignupPage() {
         <form className="login-form" onSubmit={handleSubmit}>
           <input
             type="text"
-            placeholder="👤 Full Name"
+            placeholder="👤 First Name"
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => setFirstName(e.target.value)}
+            required
+          />
+
+          <input
+            type="text"
+            placeholder="👤 Last Name"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
             required
           />
           

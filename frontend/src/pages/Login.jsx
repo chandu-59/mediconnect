@@ -54,9 +54,11 @@ export default function LoginPage() {
             Sign up
           </a>
         </p>
-        <p className="Doctor-login-text">
+
+
+        <p className="signup-text">
           Are you a doctor?{" "}
-          <a href="/doctor-login" className="Doctor-login-link">
+          <a href="/doctor-login" className="signup-link">
             Doctor Login
           </a>
         </p>

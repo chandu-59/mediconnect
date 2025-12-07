@@ -42,6 +42,8 @@ class Availability(models.Model):
 class Appointment(models.Model):
     STATUS_CHOICES = [
         ('scheduled', 'Scheduled'),
+        ('approved', 'Approved'),
+        ('rescheduled', 'Rescheduled'),
         ('cancelled', 'Cancelled'),
         ('done', 'Done'),
     ]
