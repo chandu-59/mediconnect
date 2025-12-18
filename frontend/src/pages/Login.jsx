@@ -17,7 +17,7 @@ export default function LoginPage() {
       await login(phone, password);
       navigate("/dashboard");
     } catch (err) {
-      setError("Invalid phone number or password");
+      setError(err.message || "Login failed");
     }
   };
 

@@ -103,7 +103,6 @@ body {
   padding: 10px 20px;
   border-radius: 10px;
   cursor: pointer;
-  transition: all 0.3s ease;
   font-weight: 500;
   font-size: 0.95rem;
   box-shadow: var(--shadow-md);
@@ -111,12 +110,7 @@ body {
 
 .logout-btn:hover {
   background: var(--danger-red-dark);
-  transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
-}
-
-.logout-btn:active {
-  transform: translateY(0);
 }
 
 /* ===== Page Grid ===== */
@@ -129,6 +123,12 @@ body {
   max-width: 1600px;
   margin: 0 auto;
   width: 100%;
+}
+
+/* Doctor view - full width without form */
+.appointments-page.doctor-view {
+  grid-template-columns: 1fr;
+  max-width: 100%;
 }
 
 /* ===== Card Styles ===== */
@@ -247,12 +247,35 @@ body {
   overflow-x: auto;
   border-radius: 12px;
   border: 1px solid var(--gray-200);
+  max-width: 100%;
 }
 
 .appointments-table {
   width: 100%;
   border-collapse: collapse;
   background: var(--white);
+  table-layout: fixed;
+}
+
+/* Responsive column widths */
+.appointments-table th:nth-child(1),
+.appointments-table td:nth-child(1) {
+  width: 20%;
+}
+
+.appointments-table th:nth-child(2),
+.appointments-table td:nth-child(2) {
+  width: 35%;
+}
+
+.appointments-table th:nth-child(3),
+.appointments-table td:nth-child(3) {
+  width: 15%;
+}
+
+.appointments-table th:nth-child(4),
+.appointments-table td:nth-child(4) {
+  width: 30%;
 }
 
 .appointments-table thead {
@@ -287,7 +310,6 @@ body {
 
 .appointments-table tbody tr:hover {
   background: linear-gradient(to right, rgba(37, 99, 235, 0.03), rgba(37, 99, 235, 0.01));
-  transform: scale(1.002);
 }
 
 .appointments-table tbody tr:last-child td {
@@ -362,19 +384,13 @@ body {
   cursor: pointer;
   font-weight: 500;
   font-size: 0.95rem;
-  transition: all 0.3s ease;
   box-shadow: var(--shadow-sm);
 }
 
 .btn:hover {
   border-color: var(--primary-blue);
   color: var(--primary-blue);
-  transform: translateY(-2px);
   box-shadow: var(--shadow-md);
-}
-
-.btn:active {
-  transform: translateY(0);
 }
 
 .btn.small {
@@ -402,19 +418,13 @@ body {
   cursor: pointer;
   font-weight: 600;
   font-size: 1rem;
-  transition: all 0.3s ease;
   box-shadow: var(--shadow-md);
   width: 100%;
 }
 
 .btn-primary:hover {
-  transform: translateY(-2px);
   box-shadow: var(--shadow-lg);
   background: linear-gradient(135deg, var(--primary-blue-dark) 0%, var(--primary-blue) 100%);
-}
-
-.btn-primary:active {
-  transform: translateY(0);
 }
 
 /* ===== Icon Buttons ===== */
@@ -427,28 +437,16 @@ body {
   border: none;
   background: transparent;
   cursor: pointer;
-  transition: all 0.2s ease;
   line-height: 0;
 }
 
-.icon-btn:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2);
-}
-
 .icon-btn:hover:not(:disabled) {
-  transform: translateY(-2px) scale(1.05);
   background: rgba(37, 99, 235, 0.08);
-}
-
-.icon-btn:active:not(:disabled) {
-  transform: translateY(0) scale(1);
 }
 
 .icon-btn[disabled] {
   opacity: 0.4;
   cursor: not-allowed;
-  transform: none;
 }
 
 .whatsapp-btn svg {
@@ -573,9 +571,18 @@ body {
     grid-template-columns: 1fr;
   }
 
+  .appointments-page.doctor-view {
+    padding: 20px;
+  }
+
   .form-container {
     position: relative;
     top: 0;
+  }
+
+  /* Allow horizontal scroll on smaller screens */
+  .appointments-table {
+    table-layout: auto;
   }
 }
 
@@ -593,10 +600,25 @@ body {
     gap: 20px;
   }
 
+  .appointments-page.doctor-view {
+    padding: 16px;
+  }
+
+  .appointments-table {
+    font-size: 0.85rem;
+    table-layout: auto;
+  }
+
   .appointments-table th,
   .appointments-table td {
-    padding: 10px 12px;
+    padding: 10px 8px;
     font-size: 0.85rem;
+  }
+
+  /* Stack datetime input and buttons vertically on mobile */
+  .appointments-table td > div {
+    flex-direction: column !important;
+    align-items: flex-start !important;
   }
 }
 

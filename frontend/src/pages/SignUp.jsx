@@ -1,26 +1,30 @@
-import React, { useState } from "react";
+import React, { use, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import { Api } from "../api/api";
+import { useAuth } from "../contexts/AuthContext";
 import "../styles/LoginPage.css"; // ✅ reuse same styles
 
 export default function SignupPage() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    password: ""
-  });
+  const [name, setFirstName] = useState("");
+    const [lastName, setLastName] = useState("");
+    const [email, setEmail] = useState("");
+    const [phone, setPhone] = useState("");
+    const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const {signup} = useAuth();
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-  };
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError("");
     try {
-      await Api.signup(form);
+      await signup({first_name: name,
+        last_name: lastName,
+        email,
+        password,
+        phone,}
+      );
       alert("Signup successful! Please log in.");
       navigate("/");
     } catch (err) {
@@ -37,27 +41,40 @@ export default function SignupPage() {
 
         <form className="login-form" onSubmit={handleSubmit}>
           <input
-            name="name"
             type="text"
-            placeholder="👤 Full Name"
-            value={form.name}
-            onChange={handleChange}
+            placeholder="👤 First Name"
+            value={name}
+            onChange={(e) => setFirstName(e.target.value)}
+            required
+          />
+
+          <input
+            type="text"
+            placeholder="👤 Last Name"
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            required
+          />
+          
+          <input
+            type="email"
+            placeholder="📧 Email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
             required
           />
           <input
-            name="phone"
-            type="text"
-            placeholder="📱 Phone Number"
-            value={form.phone}
-            onChange={handleChange}
+            type="phone"
+            placeholder="📞 Phone Number"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
             required
           />
           <input
-            name="password"
             type="password"
             placeholder="🔒 Password"
-            value={form.password}
-            onChange={handleChange}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
             required
           />
           <button type="submit" className="login-btn">

@@ -38,6 +38,9 @@ export const Api = {
       localStorage.setItem("access", res.access);
       localStorage.setItem("refresh", res.refresh);
       localStorage.setItem("user", JSON.stringify(res.user));
+      if (res.user.role !== "patient") {
+        throw new Error("Not a patient account");
+      }
       return res;
     });
   },
@@ -58,6 +61,9 @@ export const Api = {
       localStorage.setItem("access", res.access);
       localStorage.setItem("refresh", res.refresh);
       localStorage.setItem("user", JSON.stringify(res.user));
+      if (res.user.role !== "doctor") {
+        throw new Error("Not a doctor account");
+      }
       return res;
     });
   },

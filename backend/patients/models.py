@@ -39,7 +39,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     objects = UserManager()
 
     def __str__(self):
-        return f"{self.phone} ({self.role})"
+        return f"{self.name} ({self.phone})"
 
 
 # ✅ Extra patient details go here

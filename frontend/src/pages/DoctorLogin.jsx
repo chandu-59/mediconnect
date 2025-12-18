@@ -17,7 +17,7 @@ export default function DoctorLoginPage() {
       await loginDoctor(phone, password);
       navigate("/dashboard"); // doctor has a different dashboard
     } catch (err) {
-      setError("Invalid email or password");
+      setError(err.message || "Login failed");
     }
   };
 
