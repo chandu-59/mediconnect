@@ -23,6 +23,35 @@ export default function AppointmentForm({ onCreated }){
     onCreated?.(created)
     setForm({ patient:'', doctor:'', scheduled_at:'', reason:'' })
   }
+function getMinDateTime(selected) {
+  const now = new Date()
+  const offset = now.getTimezoneOffset()
+  const localNow = new Date(now.getTime() - offset * 60000)
+
+  // Always block past dates by default
+  let min = localNow
+
+  if (selected) {
+    const selectedDate = new Date(selected)
+
+    // ✅ guard against invalid date
+    if (!isNaN(selectedDate.getTime())) {
+      const isToday =
+        selectedDate.toDateString() === localNow.toDateString()
+
+      if (!isToday) {
+        selectedDate.setHours(0, 0, 0, 0)
+        min = selectedDate
+      }
+    }
+  }
+
+  return min.toISOString().slice(0, 16)
+}
+const isPast =
+  form.scheduled_at &&
+  new Date(form.scheduled_at) < new Date()
+
 
   return (
     <div className="form-container">
@@ -55,10 +84,16 @@ export default function AppointmentForm({ onCreated }){
           name="scheduled_at"
           value={form.scheduled_at}
           onChange={onChange}
+          min={getMinDateTime(form.scheduled_at)}
           required
         />
       </div>
-
+      {isPast && (
+        <p style={{ color: 'red', fontSize: '14px', marginTop: '4px' }}>
+          Please select the current time or a future time.
+        </p>
+      )}
+     
       <div>
         <label className="label">Reason</label>
         <textarea

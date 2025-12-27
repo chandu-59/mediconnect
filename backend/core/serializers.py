@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from .models import Doctor,  Availability, Appointment
-
+from django.utils import timezone
 class AvailabilitySerializer(serializers.ModelSerializer):
     doctor_name = serializers.CharField(source='doctor.__str__', read_only=True)
 
@@ -20,12 +20,28 @@ class DoctorSerializer(serializers.ModelSerializer):
         return obj.whatsapp_link()
 
 
-
 class AppointmentSerializer(serializers.ModelSerializer):
     patient_name = serializers.CharField(source='patient.__str__', read_only=True)
     doctor_name = serializers.CharField(source='doctor.__str__', read_only=True)
 
     class Meta:
         model = Appointment
-        fields = ['id','patient','patient_name','doctor','doctor_name','scheduled_at','reason','status','created_at']
+        fields = [
+            'id',
+            'patient',
+            'patient_name',
+            'doctor',
+            'doctor_name',
+            'scheduled_at',
+            'reason',
+            'status',
+            'created_at'
+        ]
         read_only_fields = ['created_at']
+
+    def validate_scheduled_at(self, value):
+        if value < timezone.now():
+            raise serializers.ValidationError(
+                "You cannot schedule an appointment in the past."
+            )
+        return value
