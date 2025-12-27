@@ -26,9 +26,9 @@ export default function AppointmentForm({ onCreated }){
 
   return (
     <div className="form-container">
-    <form onSubmit={onSubmit} className="appointment-form card">
+    <form onSubmit={onSubmit} className="appointment-form">
       <h2 className="form-title">🩺 Create Appointment</h2>
-
+{/* all are required fields */}
       <div>
         <label className="label">Doctor</label>
         <select
@@ -66,8 +66,23 @@ export default function AppointmentForm({ onCreated }){
           name="reason"
           value={form.reason}
           onChange={onChange}
+          required
         />
       </div>
+
+      {/* attachments for prescriptions and reports */}
+
+      <div>
+        <label className="label">Attachments (optional)</label>
+        <input
+          className="input"
+          type="file"
+          name="attachments"
+          multiple
+          onChange={onChange}
+        />
+      </div>
+      <br />
 
       <button className="btn-primary" type="submit">
         Create Appointment

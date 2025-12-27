@@ -52,7 +52,7 @@ body {
 }
 
 /* Floating medical icons background */
-.login-page::before {
+/* .login-page::before {
   content: '🏥 💊 🩺 ⚕️ 💉 🏥 💊 🩺 ⚕️ 💉';
   position: absolute;
   top: 0;
@@ -66,6 +66,19 @@ body {
   gap: 80px;
   padding: 40px;
   animation: float 20s ease-in-out infinite;
+  pointer-events: none;
+  z-index: 1;
+} */
+
+.login-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: url("./assets/logo.jpg"); /* SAME logo */
+  background-repeat: repeat;
+  background-position: center;
+  background-size: 420px auto; /* adjust if needed */
+  opacity: 0.06;               /* watermark effect */
   pointer-events: none;
   z-index: 1;
 }

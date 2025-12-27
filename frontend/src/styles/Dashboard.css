@@ -89,12 +89,22 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  color: var(--white);
 }
 
 .welcome-text::before {
-  content: '🏥';
-  font-size: 1.5rem;
+  content: "";
+  display: inline-block;
+  width: 45px;              /* adjust as needed */
+  height: 45px;
+  background-image: url("./assets/logo.jpg"); /* correct path */
+  background-size:contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  margin-right: 10px;
+  flex-shrink: 0;
 }
+
 
 .logout-btn {
   background: var(--danger-red);

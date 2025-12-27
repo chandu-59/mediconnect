@@ -1,17 +1,92 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo, useCallback } from "react";
 import { Api } from "../api/api";
 import AppointmentForm from "../components/AppointmentForm";
 import { useAuth } from "../contexts/AuthContext";
-import Layout from "../components/Layout"; // normalized to capitalized component file
+import Layout from "../components/Layout";
 import "../styles/Dashboard.css";
+
+/* ==============================
+   Small, stable components
+============================== */
+
+const WhatsappIcon = React.memo(({ size = 24, title = "WhatsApp", variant = "filled" }) => {
+  const commonProps = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    role: "img",
+    "aria-label": title,
+    xmlns: "http://www.w3.org/2000/svg",
+  };
+
+  if (variant === "outline") {
+    return (
+      <svg {...commonProps} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+        <title>{title}</title>
+        <path d="M21 11.5A8.5 8.5 0 1 1 8.5 3 8.51 8.51 0 0 1 21 11.5z" />
+        <path d="M6.2 19.8l-1.2 3 3-1.1" />
+        <path d="M16.1 14.9c-.4-.2-1.2-.6-1.6-.7-.4-.1-.7 0-1 .3l-.6.6a7.2 7.2 0 0 1-2.1-2.1l.6-.6c.3-.3.4-.6.3-1-.1-.4-.4-1.2-.7-1.6-.3-.4-.7-.5-1-.4-.3 0-.7 0-1 .1-.3.1-1.1.4-1.6.7-.6.4-1.1 1.1-1.4 1.8-.3.7-.5 1.6-.2 2.7.3 1.1 1 2.6 2.6 3.9 1.6 1.3 3.1 1.8 4 1.9 1 .1 1.9 0 2.6-.3.7-.3 1.4-.8 1.8-1.4.4-.6.6-1.1.5-1.5-.1-.4-.3-.7-.5-.9z" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg {...commonProps}>
+      <title>{title}</title>
+      <circle cx="12" cy="12" r="11" fill="var(--wa-green, #25D366)" />
+      <path
+        d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.148-.672.149-.2.297-.773.967-.947 1.165-.174.199-.347.223-.644.075-.297-.149-1.255-.462-2.39-1.475-.884-.788-1.48-1.761-1.653-2.059-.174-.297-.018-.458.13-.606.134-.134.297-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.372-.025-.521-.075-.149-.672-1.612-.92-2.207-.242-.579-.487-.5-.672-.51l-.572-.01c-.199 0-.52.074-.793.372-.273.297-1.04 1.015-1.04 2.479 0 1.464 1.065 2.884 1.213 3.082.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.695.628.712.227 1.36.195 1.872.118.571-.086 1.758-.718 2.006-1.412.248-.694.248-1.287.174-1.412-.074-.124-.272-.198-.57-.347z"
+        fill="#fff"
+      />
+    </svg>
+  );
+});
+
+/* ==============================
+   Utilities (stable)
+============================== */
+
+const formatDateTime = (iso) =>
+  iso
+    ? new Date(iso).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })
+    : "";
+
+const toDateTimeLocal = (iso) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+const fromDateTimeLocalToISO = (val) => (val ? new Date(val).toISOString() : null);
+
+const statusClass = (status) => {
+  const map = {
+    scheduled: "badge scheduled",
+    completed: "badge completed",
+    cancelled: "badge cancelled",
+    rescheduled: "badge rescheduled",
+    approved: "badge approved",
+    done: "badge done",
+  };
+  return map[status?.toLowerCase()] || "badge";
+};
+
+/* ==============================
+   Main Component
+============================== */
 
 export default function Dashboard() {
   const { user } = useAuth();
+
   const [appts, setAppts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState({});
   const [rowError, setRowError] = useState({});
+  const [searchTerm, setSearchTerm] = useState("");
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
   const [stats, setStats] = useState({
     total: 0,
     today: 0,
@@ -20,315 +95,194 @@ export default function Dashboard() {
     cancelled: 0,
   });
 
-  // Search and Pagination state
-  const [searchTerm, setSearchTerm] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
-  const [itemsPerPage, setItemsPerPage] = useState(10);
+  /* ==============================
+     Data Fetching
+  ============================== */
 
-  // ========== WhatsApp Icon Component ==========
-  const WhatsappIcon = ({ size = 24, title = "WhatsApp", variant = "filled" }) => {
-    const commonProps = {
-      width: size,
-      height: size,
-      viewBox: "0 0 24 24",
-      role: "img",
-      "aria-label": title,
-      xmlns: "http://www.w3.org/2000/svg",
-    };
+  const calculateStats = useCallback((list) => {
+    const today = new Date().toDateString();
 
-    if (variant === "outline") {
-      return (
-        <svg {...commonProps} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-          <title>{title}</title>
-          <path d="M21 11.5A8.5 8.5 0 1 1 8.5 3 8.51 8.51 0 0 1 21 11.5z" />
-          <path d="M6.2 19.8l-1.2 3 3-1.1" />
-          <path d="M16.1 14.9c-.4-.2-1.2-.6-1.6-.7-.4-.1-.7 0-1 .3l-.6.6a7.2 7.2 0 0 1-2.1-2.1l.6-.6c.3-.3.4-.6.3-1-.1-.4-.4-1.2-.7-1.6-.3-.4-.7-.5-1-.4-.3 0-.7 0-1 .1-.3.1-1.1.4-1.6.7-.6.4-1.1 1.1-1.4 1.8-.3.7-.5 1.6-.2 2.7.3 1.1 1 2.6 2.6 3.9 1.6 1.3 3.1 1.8 4 1.9 1 .1 1.9 0 2.6-.3.7-.3 1.4-.8 1.8-1.4.4-.6.6-1.1.5-1.5-.1-.4-.3-.7-.5-.9z" />
-        </svg>
-      );
-    }
-
-    return (
-      <svg {...commonProps}>
-        <title>{title}</title>
-        <circle cx="12" cy="12" r="11" fill="var(--wa-green, #25D366)" />
-        <path
-          d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.472-.148-.672.149-.2.297-.773.967-.947 1.165-.174.199-.347.223-.644.075-.297-.149-1.255-.462-2.39-1.475-.884-.788-1.48-1.761-1.653-2.059-.174-.297-.018-.458.13-.606.134-.134.297-.347.446-.52.149-.174.198-.298.298-.496.099-.198.05-.372-.025-.521-.075-.149-.672-1.612-.92-2.207-.242-.579-.487-.5-.672-.51l-.572-.01c-.199 0-.52.074-.793.372-.273.297-1.04 1.015-1.04 2.479 0 1.464 1.065 2.884 1.213 3.082.149.198 2.095 3.2 5.076 4.487.709.306 1.262.489 1.695.628.712.227 1.36.195 1.872.118.571-.086 1.758-.718 2.006-1.412.248-.694.248-1.287.174-1.412-.074-.124-.272-.198-.57-.347z"
-          fill="#fff"
-        />
-      </svg>
+    const s = list.reduce(
+      (acc, a) => {
+        acc.total++;
+        if (new Date(a.scheduled_at).toDateString() === today) acc.today++;
+        switch (a.status?.toLowerCase()) {
+          case "scheduled":
+            acc.scheduled++;
+            break;
+          case "done":
+            acc.completed++;
+            break;
+          case "cancelled":
+            acc.cancelled++;
+            break;
+          default:
+            break;
+        }
+        return acc;
+      },
+      { total: 0, today: 0, scheduled: 0, completed: 0, cancelled: 0 }
     );
-  };
 
-  // ========== Data Fetching ==========
-  const refresh = async () => {
+    setStats(s);
+  }, []);
+
+  const refresh = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
-      const raw_data = await Api.listAppts();
-      console.log("Fetched appointments:", raw_data);
 
-      let data = [];
-      if (user?.role === "patient") {
-        data = raw_data.filter((a) => a.patient === user.id);
-      } else if (user?.role === "doctor") {
-        data = raw_data;
-      }
+      const raw = await Api.listAppts();
+      const filtered =
+        user?.role === "patient"
+          ? raw.filter((a) => a.patient === user.id)
+          : raw;
 
-      const sorted = data.sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at));
+      const sorted = [...filtered].sort(
+        (a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)
+      );
 
       setAppts(sorted);
       calculateStats(sorted);
-    } catch (err) {
-      console.error("Error fetching appointments:", err);
-      setError("Failed to load appointments. Please try again.");
+    } catch (e) {
+      console.error(e);
+      setError("Failed to load appointments.");
     } finally {
       setLoading(false);
     }
-  };
-
-  // Calculate statistics
-  const calculateStats = (appointments) => {
-    const s = {
-      total: appointments.length,
-      today: appointments.filter((a) => new Date(a.scheduled_at).toDateString() === new Date().toDateString()).length,
-      scheduled: appointments.filter((a) => a.status?.toLowerCase() === "scheduled").length,
-      completed: appointments.filter((a) => a.status?.toLowerCase() === "done").length,
-      cancelled: appointments.filter((a) => a.status?.toLowerCase() === "cancelled").length,
-    };
-    setStats(s);
-  };
-
-  // ========== Search and Filter Logic ==========
-  const getFilteredAppointments = () => {
-    if (!searchTerm.trim()) return appts;
-
-    const term = searchTerm.toLowerCase().trim();
-    return appts.filter((appt) => {
-      const patientName = appt.patient_name?.toLowerCase() || "";
-      const patientPhone = appt.patient_phone?.toLowerCase() || "";
-      const patientContact = appt.contact?.toLowerCase() || "";
-
-      return patientName.includes(term) || patientPhone.includes(term) || patientContact.includes(term);
-    });
-  };
-
-  // ========== Pagination Logic ==========
-  const getPaginatedAppointments = () => {
-    const filtered = getFilteredAppointments();
-    const startIndex = (currentPage - 1) * itemsPerPage;
-    const endIndex = startIndex + itemsPerPage;
-    return filtered.slice(startIndex, endIndex);
-  };
-
-  const getTotalPages = () => {
-    const filtered = getFilteredAppointments();
-    return Math.ceil(filtered.length / itemsPerPage);
-  };
-
-  const handlePageChange = (newPage) => {
-    setCurrentPage(newPage);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
-  // ADD this new function after handleSearchChange
-const handleItemsPerPageChange = (e) => {
-  setItemsPerPage(Number(e.target.value));
-  setCurrentPage(1); // Reset to first page when changing items per page
-};
-
-  const handleSearchChange = (e) => {
-    setSearchTerm(e.target.value);
-    setCurrentPage(1); // Reset to first page when searching
-  };
+  }, [user, calculateStats]);
 
   useEffect(() => {
     refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refresh]);
+
+  /* ==============================
+     Search + Pagination (Memoized)
+  ============================== */
+
+  const filteredAppointments = useMemo(() => {
+    if (!searchTerm.trim()) return appts;
+    const term = searchTerm.toLowerCase().trim();
+    return appts.filter(
+      (a) =>
+        a.patient_name?.toLowerCase().includes(term) ||
+        a.patient_phone?.toLowerCase().includes(term) ||
+        a.contact?.toLowerCase().includes(term)
+    );
+  }, [appts, searchTerm]);
+
+  const totalPages = useMemo(
+    () => Math.ceil(filteredAppointments.length / itemsPerPage),
+    [filteredAppointments.length, itemsPerPage]
+  );
+
+  const paginatedAppointments = useMemo(() => {
+    const start = (currentPage - 1) * itemsPerPage;
+    return filteredAppointments.slice(start, start + itemsPerPage);
+  }, [filteredAppointments, currentPage, itemsPerPage]);
+
+  /* ==============================
+     Handlers (stable)
+  ============================== */
+
+  const handlePageChange = useCallback((p) => {
+    setCurrentPage(p);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }, []);
 
-  // ========== Status Utilities ==========
-  const statusClass = (status) => {
-    const statusMap = {
-      scheduled: "badge scheduled",
-      completed: "badge completed",
-      cancelled: "badge cancelled",
-      rescheduled: "badge rescheduled",
-      approved: "badge approved",
-      done: "badge done",
-    };
-    return statusMap[status?.toLowerCase()] || "badge";
-  };
+  const handleSearchChange = useCallback((e) => {
+    setSearchTerm(e.target.value);
+    setCurrentPage(1);
+  }, []);
 
-  // ========== Date/Time Utilities ==========
-  const toDateTimeLocal = (iso) => {
-    if (!iso) return "";
-    const d = new Date(iso);
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  };
+  const handleItemsPerPageChange = useCallback((e) => {
+    setItemsPerPage(Number(e.target.value));
+    setCurrentPage(1);
+  }, []);
 
-  const fromDateTimeLocalToISO = (localValue) => {
-    if (!localValue) return null;
-    return new Date(localValue).toISOString();
-  };
+  const updateAppt = useCallback(
+    async (id, updates) => {
+      const appt = appts.find((x) => x.id === id);
+      if (!appt) return;
 
-  const formatDateTime = (iso) => {
-    if (!iso) return "";
-    const date = new Date(iso);
-    return date.toLocaleString("en-IN", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
-  };
-
-  // ========== Error Formatting ==========
-  const formatValidationError = (errObj) => {
-    if (!errObj) return "Validation error";
-    if (typeof errObj === "string") return errObj;
-
-    try {
-      const parts = [];
-      for (const key of Object.keys(errObj)) {
-        const val = errObj[key];
-        if (Array.isArray(val)) {
-          parts.push(`${key}: ${val.join(" / ")}`);
-        } else if (typeof val === "object") {
-          parts.push(`${key}: ${JSON.stringify(val)}`);
-        } else {
-          parts.push(`${key}: ${String(val)}`);
-        }
-      }
-      return parts.join("; ");
-    } catch (e) {
-      return "Validation error";
-    }
-  };
-
-  // ========== API Update Logic ==========
-  const STATUS_MAP = {
-    approved: "approved",
-  };
-
-  const updateAppt = async (id, updates) => {
-    const appt = appts.find((x) => x.id === id) || {};
-    const payload = {
-      ...appt,
-      ...updates,
-      doctor: appt.doctor || user?.id,
-      scheduled_at: updates.scheduled_at || appt.scheduled_at,
-    };
-
-    if (payload.status && STATUS_MAP[payload.status]) {
-      payload.status = STATUS_MAP[payload.status];
-    }
-
-    try {
-      setRowError((e) => ({ ...e, [id]: null }));
-      setSaving((s) => ({ ...s, [id]: true }));
-
-      await Api.updateAppt(id, payload);
-      await refresh();
-    } catch (err) {
-      console.error("Update failed", err);
-
-      let errorMessage = err?.message || "Failed to update appointment.";
       try {
-        if (err?.response?.json) {
-          const json = await err.response.json();
-          errorMessage = formatValidationError(json);
-        } else if (err?.response?.data) {
-          errorMessage = formatValidationError(err.response.data);
-        } else if (typeof err === "object") {
-          errorMessage = formatValidationError(err);
-        }
-      } catch (parseErr) {
-        console.warn("Couldn't parse error body", parseErr);
+        setSaving((s) => ({ ...s, [id]: true }));
+        await Api.updateAppt(id, { ...appt, ...updates });
+        refresh();
+      } catch (e) {
+        setRowError((r) => ({ ...r, [id]: e?.message || "Update failed" }));
+      } finally {
+        setSaving((s) => ({ ...s, [id]: false }));
       }
+    },
+    [appts, refresh]
+  );
 
-      setRowError((e) => ({ ...e, [id]: errorMessage }));
-    } finally {
-      setSaving((s) => ({ ...s, [id]: false }));
+  /* ==============================
+   WhatsApp Contact Logic
+============================== */
+
+const normalizePhoneCandidate = (candidate) => {
+  if (!candidate) return null;
+
+  const s = String(candidate).trim();
+  const lower = s.toLowerCase();
+
+  if (lower.startsWith("https://wa.me/") || lower.startsWith("https://api.whatsapp.com/")) {
+    return s;
+  }
+
+  const digitsOnly = s.replace(/[^\d]/g, "");
+  if (digitsOnly.length < 7) return null;
+
+  return digitsOnly;
+};
+
+const extractPhone = (phoneField) => {
+  if (!phoneField) return null;
+
+  if (Array.isArray(phoneField)) {
+    for (const cand of phoneField) {
+      const n = normalizePhoneCandidate(cand);
+      if (n) return n;
     }
-  };
+    return null;
+  }
 
-  // ========== Action Handlers ==========
-  const handleApprove = (appt) => {
-    updateAppt(appt.id, { status: "approved" });
-  };
-
-  const handleReschedule = async (apptId, localDateTimeValue) => {
-    const iso = fromDateTimeLocalToISO(localDateTimeValue);
-    if (!iso) return;
-    updateAppt(apptId, { scheduled_at: iso, status: "rescheduled" });
-  };
-
-  const handleCancel = (appt) => {
-    if (window.confirm("Are you sure you want to cancel this appointment?")) {
-      updateAppt(appt.id, { status: "cancelled" });
-    }
-  };
-
-  const handleComplete = (appt) => {
-    if (window.confirm("Are you sure you want to mark this appointment as completed?"))
-    updateAppt(appt.id, { status: "done" });
-  };
-
-  // ========== WhatsApp Contact Logic ==========
-  const normalizePhoneCandidate = (candidate) => {
-    if (!candidate) return null;
-
-    const s = String(candidate).trim();
-    const lower = s.toLowerCase();
-
-    if (lower.startsWith("https://wa.me/") || lower.startsWith("https://api.whatsapp.com/")) {
-      return s;
-    }
-
-    const digitsOnly = s.replace(/[^\d]/g, "");
-    if (!digitsOnly || digitsOnly.length < 7) return null;
-    return digitsOnly;
-  };
-
-  const extractPhone = (phoneField) => {
-    if (!phoneField) return null;
-
-    if (Array.isArray(phoneField)) {
-      for (const cand of phoneField) {
-        const n = normalizePhoneCandidate(cand);
+  if (typeof phoneField === "object") {
+    const keys = ["whatsapp", "mobile", "phone", "contact", "phone_number", "number"];
+    for (const k of keys) {
+      if (phoneField[k]) {
+        const n = normalizePhoneCandidate(phoneField[k]);
         if (n) return n;
       }
-      return null;
     }
+    return null;
+  }
 
-    if (typeof phoneField === "object") {
-      const keys = ["whatsapp", "mobile", "phone", "contact", "phone_number", "number"];
-      for (const k of keys) {
-        if (phoneField[k]) {
-          const n = normalizePhoneCandidate(phoneField[k]);
-          if (n) return n;
-        }
-      }
-      return null;
-    }
+  return normalizePhoneCandidate(phoneField);
+};
 
-    return normalizePhoneCandidate(String(phoneField));
-  };
+const buildWhatsappUrl = ({ phone, doctor, doctor_name, scheduled_at }) => {
+  const phoneDigitsOrUrl = extractPhone(phone);
+  if (!phoneDigitsOrUrl) return null;
 
-  const buildWhatsappUrl = ({ phone, doctor, doctor_name, scheduled_at }) => {
-    const phoneDigitsOrUrl = extractPhone(phone ?? doctor ?? doctor_name);
-    if (!phoneDigitsOrUrl) return null;
+  if (
+    phoneDigitsOrUrl.startsWith("https://wa.me/") ||
+    phoneDigitsOrUrl.startsWith("https://api.whatsapp.com/")
+  ) {
+    return phoneDigitsOrUrl;
+  }
 
-    if (phoneDigitsOrUrl.startsWith("https://wa.me/") || phoneDigitsOrUrl.startsWith("https://api.whatsapp.com/")) {
-      return phoneDigitsOrUrl;
-    }
+  const name = doctor_name || doctor?.first_name || doctor?.name || "Doctor";
+  const when = scheduled_at ? ` on ${formatDateTime(scheduled_at)}` : "";
+  const message = `Hello ${name}, I am contacting regarding my appointment${when}.`;
 
-    const name = doctor_name || (doctor && (doctor.first_name || doctor.name)) || "Doctor";
-    const when = scheduled_at ? ` on ${formatDateTime(scheduled_at)}` : "";
-    const message = `Hello ${name}, I am contacting regarding my appointment${when}.`;
+  return `https://wa.me/${phoneDigitsOrUrl}?text=${encodeURIComponent(message)}`;
+};
 
-    return `https://wa.me/${phoneDigitsOrUrl}?text=${encodeURIComponent(message)}`;
-  };
-
-  const handleContact = async (appt) => {
+const handleContact = useCallback(
+  async (appt) => {
     try {
       let doctor = null;
 
@@ -339,25 +293,73 @@ const handleItemsPerPageChange = (e) => {
       }
 
       const url = buildWhatsappUrl({
-        phone: doctor?.phone ?? doctor?.mobile ?? doctor?.whatsapp ?? appt.phone ?? appt.contact,
+        phone: doctor?.phone ?? doctor?.mobile ?? appt.phone ?? appt.contact,
         doctor,
-        doctor_name: appt.doctor_name ?? doctor?.name ?? doctor?.first_name,
+        doctor_name: appt.doctor_name ?? doctor?.first_name,
         scheduled_at: appt.scheduled_at,
       });
 
       if (!url) {
-        alert("No WhatsApp number available for this doctor.");
+        alert("No WhatsApp number available.");
         return;
       }
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      console.error("Failed to open WhatsApp:", e);
-      alert("Couldn't open WhatsApp. Please try again later.");
+      console.error(e);
+      alert("Could not open WhatsApp.");
     }
-  };
+  },
+  []
+);
 
-  // ========== Render ==========
+/* ==============================
+   Appointment Action Handlers
+============================== */
+
+const handleReschedule = useCallback(
+  (apptId, localDateTimeValue) => {
+    const iso = fromDateTimeLocalToISO(localDateTimeValue);
+    if (!iso) return;
+
+    updateAppt(apptId, {
+      scheduled_at: iso,
+      status: "rescheduled",
+    });
+  },
+  [updateAppt]
+);
+
+const handleCancel = useCallback(
+  (appt) => {
+    if (!window.confirm("Are you sure you want to cancel this appointment?")) return;
+
+    updateAppt(appt.id, { status: "cancelled" });
+  },
+  [updateAppt]
+);
+
+const handleComplete = useCallback(
+  (appt) => {
+    if (!window.confirm("Are you sure you want to mark this appointment as completed?")) return;
+
+    updateAppt(appt.id, { status: "done" });
+  },
+  [updateAppt]
+);
+
+const handleApprove = useCallback(
+  (appt) => {
+    updateAppt(appt.id, { status: "approved" });
+  },
+  [updateAppt]
+);
+
+
+
+  /* ==============================
+     Render (unchanged UI)
+  ============================== */
   return (
     <Layout>
       <div className={`appointments-page ${user?.role === "doctor" ? "doctor-view" : ""}`}>
@@ -575,7 +577,7 @@ const handleItemsPerPageChange = (e) => {
 
               {/* Top pagination View */}
 
-              {getTotalPages() > 1 && (
+              {totalPages > 1 && (
                   <div
                     className="pagination-container"
                     style={{
@@ -606,8 +608,8 @@ const handleItemsPerPageChange = (e) => {
                     </button>
 
                     <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
-                      {Array.from({ length: getTotalPages() }, (_, i) => i + 1).map((page) => {
-                        const showPage = page === 1 || page === getTotalPages() || (page >= currentPage - 1 && page <= currentPage + 1);
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                        const showPage = page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1);
 
                         if (!showPage && page === 2) {
                           return (
@@ -617,7 +619,7 @@ const handleItemsPerPageChange = (e) => {
                           );
                         }
 
-                        if (!showPage && page === getTotalPages() - 1) {
+                        if (!showPage && page === totalPages - 1) {
                           return (
                             <span key={page} style={{ padding: "8px 4px", color: "var(--gray-400)" }}>
                               ...
@@ -652,15 +654,15 @@ const handleItemsPerPageChange = (e) => {
 
                     <button
                       onClick={() => handlePageChange(currentPage + 1)}
-                      disabled={currentPage === getTotalPages()}
+                      disabled={currentPage === totalPages}
                       className="pagination-btn"
                       style={{
                         padding: "8px 12px",
                         border: "2px solid var(--gray-300)",
                         borderRadius: "8px",
-                        background: currentPage === getTotalPages() ? "var(--gray-100)" : "var(--white)",
-                        color: currentPage === getTotalPages() ? "var(--gray-400)" : "var(--gray-700)",
-                        cursor: currentPage === getTotalPages() ? "not-allowed" : "pointer",
+                        background: currentPage === totalPages ? "var(--gray-100)" : "var(--white)",
+                        color: currentPage === totalPages ? "var(--gray-400)" : "var(--gray-700)",
+                        cursor: currentPage === totalPages ? "not-allowed" : "pointer",
                         fontWeight: "500",
                         transition: "all 0.2s ease",
                       }}
@@ -676,7 +678,7 @@ const handleItemsPerPageChange = (e) => {
                         whiteSpace: "nowrap",
                       }}
                     >
-                      Page {currentPage} of {getTotalPages()} ({getFilteredAppointments().length} total)
+                      Page {currentPage} of {totalPages} ({filteredAppointments.length} total)
                     </span>
                   </div>
                 )}
@@ -692,7 +694,7 @@ const handleItemsPerPageChange = (e) => {
                       color: "var(--gray-700)",
                     }}
                   >
-                    Found <strong>{getFilteredAppointments().length}</strong> appointment(s) matching "{searchTerm}"
+                    Found <strong>{filteredAppointments.length}</strong> appointment(s) matching "{searchTerm}"
                   </div>
                 )}
 
@@ -707,8 +709,8 @@ const handleItemsPerPageChange = (e) => {
                       </tr>
                     </thead>
                     <tbody>
-                      {getPaginatedAppointments().length > 0 ? (
-                        getPaginatedAppointments().map((a) => (
+                      {paginatedAppointments.length > 0 ? (
+                        paginatedAppointments.map((a) => (
                           <tr key={a.id}>
                             <td>
                               <strong>{a.patient_name}</strong>
@@ -809,7 +811,7 @@ const handleItemsPerPageChange = (e) => {
                   </table>
                 </div>
                 {/* Pagination Controls */}
-                {getTotalPages() > 1 && (
+                {totalPages > 1 && (
                   <div
                     className="pagination-container"
                     style={{
@@ -840,8 +842,8 @@ const handleItemsPerPageChange = (e) => {
                     </button>
 
                     <div style={{ display: "flex", gap: "4px", flexWrap: "wrap" }}>
-                      {Array.from({ length: getTotalPages() }, (_, i) => i + 1).map((page) => {
-                        const showPage = page === 1 || page === getTotalPages() || (page >= currentPage - 1 && page <= currentPage + 1);
+                      {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+                        const showPage = page === 1 || page === totalPages || (page >= currentPage - 1 && page <= currentPage + 1);
 
                         if (!showPage && page === 2) {
                           return (
@@ -851,7 +853,7 @@ const handleItemsPerPageChange = (e) => {
                           );
                         }
 
-                        if (!showPage && page === getTotalPages() - 1) {
+                        if (!showPage && page === totalPages - 1) {
                           return (
                             <span key={page} style={{ padding: "8px 4px", color: "var(--gray-400)" }}>
                               ...
@@ -886,15 +888,15 @@ const handleItemsPerPageChange = (e) => {
 
                     <button
                       onClick={() => handlePageChange(currentPage + 1)}
-                      disabled={currentPage === getTotalPages()}
+                      disabled={currentPage === totalPages}
                       className="pagination-btn"
                       style={{
                         padding: "8px 12px",
                         border: "2px solid var(--gray-300)",
                         borderRadius: "8px",
-                        background: currentPage === getTotalPages() ? "var(--gray-100)" : "var(--white)",
-                        color: currentPage === getTotalPages() ? "var(--gray-400)" : "var(--gray-700)",
-                        cursor: currentPage === getTotalPages() ? "not-allowed" : "pointer",
+                        background: currentPage === totalPages ? "var(--gray-100)" : "var(--white)",
+                        color: currentPage === totalPages ? "var(--gray-400)" : "var(--gray-700)",
+                        cursor: currentPage === totalPages ? "not-allowed" : "pointer",
                         fontWeight: "500",
                         transition: "all 0.2s ease",
                       }}
@@ -910,7 +912,7 @@ const handleItemsPerPageChange = (e) => {
                         whiteSpace: "nowrap",
                       }}
                     >
-                      Page {currentPage} of {getTotalPages()} ({getFilteredAppointments().length} total)
+                      Page {currentPage} of {totalPages} ({filteredAppointments.length} total)
                     </span>
                   </div>
                 )}
