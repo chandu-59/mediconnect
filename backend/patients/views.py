@@ -18,7 +18,7 @@ class RegisterView(generics.CreateAPIView):
             # create a doctor model with the details from request.data and link the user to it
             from core.models import Doctor
             print("Creating doctor profile...", request.data)
-            Doctor.objects.create(
+            doctor = Doctor.objects.create(
                 first_name=request.data.get("first_name"),
                 last_name=request.data.get("last_name"),
                 phone=request.data.get("phone"),
@@ -41,7 +41,8 @@ class RegisterView(generics.CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        user = User.objects.create_user(name = name, phone=phone, password=password, **request.data)
+        user = User.objects.create_user(name = name, phone=phone, password=password, doctor_id =  doctor.id if request.data.get("role") == "doctor" else None
+                                         ,**request.data)
             
         return Response(UserSerializer(user).data, status=status.HTTP_201_CREATED)
 
@@ -54,9 +55,10 @@ class LoginView(generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.validated_data["user"]
+        print("Logged in user:", user)
 
         refresh = RefreshToken.for_user(user)
-
+        print("user doctor id:", user.doctor_id)
         return Response(
             {
                 "refresh": str(refresh),
@@ -66,6 +68,7 @@ class LoginView(generics.GenericAPIView):
                     "phone": user.phone,
                     "name": user.name,
                     "role": user.role,  # 🔑 here you get 'patient', 'doctor', or 'admin'
+                    "doctor_id": user.doctor_id if user.doctor else None
                 },
             }
         )

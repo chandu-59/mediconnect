@@ -119,6 +119,11 @@ export const Api = {
       method: "PUT",
       body: JSON.stringify(data),
     });
+  },
+
+  listApptsByDoctor(doctor_id) {
+    return http(`${API_BASE}/appointments/${doctor_id}/`);
   }
+
 };
 

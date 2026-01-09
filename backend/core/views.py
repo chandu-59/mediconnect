@@ -28,3 +28,14 @@ class CreateDoctorView(viewsets.ViewSet):
             return Response(serializer.data, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
     
+class AppointmentbyDoctorViewSet(viewsets.ModelViewSet):
+    serializer_class = AppointmentSerializer
+
+    def get_queryset(self):
+        queryset = Appointment.objects.all().order_by('-scheduled_at')
+        # print only doctor from querset
+        print("doctor columns from Queryset before filtering:", queryset.values_list('doctor', flat=True)) 
+        doctor_id = self.request.query_params.get('doctor_id')
+        if doctor_id:
+            queryset = queryset.filter(doctor=doctor_id)
+        return queryset

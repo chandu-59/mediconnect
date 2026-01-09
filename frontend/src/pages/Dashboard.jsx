@@ -136,11 +136,15 @@ export default function Dashboard() {
       const filtered =
         user?.role === "patient"
           ? raw.filter((a) => a.patient === user.id)
-          : raw;
+          : raw.filter((a) => a.doctor === user.doctor_id);
+
+        
+
 
       const sorted = [...filtered].sort(
         (a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)
       );
+      
 
       setAppts(sorted);
       calculateStats(sorted);
