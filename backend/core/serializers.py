@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from .models import Doctor,  Availability, Appointment
 from django.utils import timezone
+from django.utils.timezone import now
 class AvailabilitySerializer(serializers.ModelSerializer):
     doctor_name = serializers.CharField(source='doctor.__str__', read_only=True)
 
@@ -37,7 +38,8 @@ class AppointmentSerializer(serializers.ModelSerializer):
             'status',
             'created_at'
         ]
-        read_only_fields = ['created_at']
+        read_only_fields = ['created_at', 'appointment_code']
+
 
     def validate_scheduled_at(self, value):
         if value < timezone.now():

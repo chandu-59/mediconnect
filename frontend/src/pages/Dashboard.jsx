@@ -99,6 +99,42 @@ export default function Dashboard() {
      Data Fetching
   ============================== */
 
+  const formatScheduledLabel = (dateString) => {
+  if (!dateString) return "";
+
+  const scheduled = new Date(dateString);
+  const now = new Date();
+
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+
+  const startOfDayAfterTomorrow = new Date(startOfTomorrow);
+  startOfDayAfterTomorrow.setDate(startOfDayAfterTomorrow.getDate() + 1);
+
+  const time = scheduled.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+  if (scheduled >= startOfToday && scheduled < startOfTomorrow) {
+    return `Today, ${time}`;
+  }
+
+  if (scheduled >= startOfTomorrow && scheduled < startOfDayAfterTomorrow) {
+    return `Tomorrow, ${time}`;
+  }
+
+  return scheduled.toLocaleDateString([], {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+
   const calculateStats = useCallback((list) => {
     const today = new Date().toDateString();
 
@@ -722,7 +758,10 @@ const handleApprove = useCallback(
 
                             <td>
                               <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
-                                <div style={{ fontWeight: "500", fontSize: "0.9rem" }}>{formatDateTime(a.scheduled_at)}</div>
+                                <div style={{ fontWeight: "500", fontSize: "0.9rem" }}>
+                                    {formatScheduledLabel(a.scheduled_at)}
+                                  </div>
+
 
                                 <div style={{ display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" }}>
                                   <input

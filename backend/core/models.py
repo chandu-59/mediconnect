@@ -1,4 +1,6 @@
+import uuid
 from django.db import models
+from django.utils import timezone
 
 class Doctor(models.Model):
     first_name = models.CharField(max_length=100)
@@ -47,12 +49,26 @@ class Appointment(models.Model):
         ('cancelled', 'Cancelled'),
         ('done', 'Done'),
     ]
+    appointment_code = models.CharField(
+        max_length=12,
+        unique=True,
+        editable=False
+    )
     patient = models.ForeignKey('patients.User', on_delete=models.CASCADE, related_name='appointments', null=True, blank=True)
     doctor = models.ForeignKey(Doctor, on_delete=models.CASCADE, related_name='appointments')
     scheduled_at = models.DateTimeField()
     reason = models.TextField(blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='scheduled')
+
+    def save(self, *args, **kwargs):
+            if not self.appointment_code:
+                ist_time = timezone.localtime(timezone.now())
+                self.appointment_code = (
+                    ist_time.strftime("%d%m%y%H%M%S")
+                    + uuid.uuid4().hex[:2]
+                )
+            super().save(*args, **kwargs)
 
     def __str__(self):
         return f"Appt → {self.doctor} @ {self.scheduled_at}"

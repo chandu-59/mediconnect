@@ -42,8 +42,8 @@ export function AuthProvider({ children }) {
   };
 
   // --- Patient signup (optional, if not already handled somewhere else) ---
-  const signup = async ({ phone, password }) => {
-    const res = await Api.signup({ phone, password });
+  const signup = async ({first_name, last_name, email, phone, password }) => {
+    const res = await Api.signup({first_name, last_name, email, phone, password });
     setUser({ ...res.user, role: "patient" });
     setToken(res.access);
     localStorage.setItem("user", JSON.stringify({ ...res.user, role: "patient" }));
