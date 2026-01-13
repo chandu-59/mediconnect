@@ -8,7 +8,6 @@ async function http(url, options = {}) {
     "Content-Type": "application/json",
   };
 
-  // Add Authorization header if token exists and URL is not login/signup
   if (
     token &&
     !url.includes("/patients/login/") &&
@@ -21,11 +20,30 @@ async function http(url, options = {}) {
 
   const res = await fetch(url, { ...options, headers });
 
-  if (!res.ok) {
-    const text = await res.text();
-    throw new Error(text || res.statusText);
+  let data = null;
+
+  try {
+    data = await res.json();
+  } catch {
+    // Non-JSON response (rare but possible)
   }
-  return res.json();
+
+  if (!res.ok) {
+    const error = new Error(
+      data?.error ||
+      data?.detail ||
+      res.statusText ||
+      "Request failed"
+    );
+
+    // Attach structured data for UI access
+    error.data = data;
+    error.status = res.status;
+
+    throw error;
+  }
+
+  return data;
 }
 
 export const Api = {
@@ -123,7 +141,42 @@ export const Api = {
 
   listApptsByDoctor(doctor_id) {
     return http(`${API_BASE}/appointments/${doctor_id}/`);
-  }
+  },
+
+
+// --- Case Sheets ---
+
+createCaseSheet(data, patientId) {
+  return http(`${API_BASE}/patients/${patientId}/casesheets/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+},
+
+listCaseSheetsByPatient(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/casesheets/`);
+},
+
+getCaseSheetById(caseSheetId) {
+  return http(`${API_BASE}/casesheets/${caseSheetId}/`);
+},
+
+addFollowUp(caseSheetId, data) {
+  return http(`${API_BASE}/casesheets/${caseSheetId}/followups/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+},
+
+getPatientTimeline(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/timeline/`);
+},
+
+getPrescriptionHistory(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/prescriptions/`);
+},
+
 
 };
+
 
