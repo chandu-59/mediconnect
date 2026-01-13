@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Doctor,  Availability, Appointment
+from .models import *
 from django.utils import timezone
 from django.utils.timezone import now
 class AvailabilitySerializer(serializers.ModelSerializer):
@@ -47,3 +47,33 @@ class AppointmentSerializer(serializers.ModelSerializer):
                 "You cannot schedule an appointment in the past."
             )
         return value
+    
+class CaseSheetSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CaseSheet
+        fields = '__all__'
+        read_only_fields = ['created_at', 'doctor', 'patient']  # doctor will be set from request user
+    
+class CaseSheetDetailSerializer(serializers.ModelSerializer):
+    prescriptions = serializers.SerializerMethodField()
+    
+    class Meta:
+        model = CaseSheet
+        fields = '__all__'
+        read_only_fields = ['created_at', 'doctor']  # doctor will be set from request user
+
+    def get_prescriptions(self, obj):
+        prescriptions = Prescription.objects.filter(casesheet=obj)
+        return PrescriptionSerializer(prescriptions, many=True).data
+
+class FollowUpSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FollowUp
+        fields = '__all__'
+        read_only_fields = ['created_at', 'doctor']  # doctor will be set from request user
+
+class PrescriptionSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Prescription
+        fields = '__all__'
+        read_only_fields = ['created_at', 'doctor']  # doctor will be set from request user

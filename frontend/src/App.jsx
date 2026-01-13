@@ -9,6 +9,11 @@ import PrivateRoute from "./components/PrivateRoute";
 import PatientsPage from "./pages/PatientsPage";
 import DoctorLoginPage from "./pages/DoctorLogin";
 import DoctorSignupPage from "./pages/DoctorSignUp";
+import PatientForm from "./components/PatientForm";
+import CaseSheetForm from "./pages/Case_sheets/CaseSheetForm";
+import PatientTimelinePage from "./pages/PatientTimelinePage";
+import Prescriptions from "./pages/Case_sheets/Prescriptions";
+import CaseSheetPage from "./pages/Case_sheets/casesheetpage";
 // ✅ Redirect doctors/patients to the right start page after login
 function RoleBasedRedirect() {
   const { user } = useAuth();
@@ -68,6 +73,50 @@ export default function App() {
             </PrivateRoute>
           }
         />
+          <Route
+            path="/patients/new"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <PatientForm />
+              </PrivateRoute>
+            }
+          />
+          
+          <Route
+            path="/patients/case-sheets/new"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <CaseSheetForm />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/patients/timeline"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <PatientTimelinePage />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/patients/case-sheets/prescriptions"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <Prescriptions />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/patients/:patientId/casesheets"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <CaseSheetPage />
+              </PrivateRoute>
+            }
+          />
 
 
           <Route path="/unauthorized" element={<Unauthorized />} />

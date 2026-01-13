@@ -72,3 +72,60 @@ class Appointment(models.Model):
 
     def __str__(self):
         return f"Appt → {self.doctor} @ {self.scheduled_at}"
+    
+from django.db.models import JSONField  # Django 3.1+
+
+class CaseSheet(models.Model):
+    patient = models.ForeignKey(
+        'patients.User',
+        on_delete=models.CASCADE,
+        related_name="case_sheets"
+    )
+
+    visit_date = models.DateTimeField(auto_now_add=True)
+    is_followup = models.BooleanField(default=False)
+
+    clinical_notes = models.TextField()
+
+    structured_data = JSONField(blank=True, null=True)
+    # Example future usage:
+    # {
+    #   "diagnosis": "...",
+    #   "miasm": "...",
+    #   "key_symptoms": [...]
+    # }
+
+    case_status = models.CharField(
+        max_length=20,
+        choices=[("active", "Active"), ("closed", "Closed")],
+        default="active"
+    )
+
+
+
+class ChiefComplaint(models.Model):
+    case_sheet = models.ForeignKey(CaseSheet, on_delete=models.CASCADE, related_name="complaints")
+    complaint = models.CharField(max_length=255)
+    duration = models.CharField(max_length=100)
+    onset = models.CharField(max_length=50)
+    progress = models.CharField(max_length=50)
+    aggravating_factors = models.CharField(max_length=255, blank=True)
+    relieving_factors = models.CharField(max_length=255, blank=True)
+
+class Prescription(models.Model):
+    case_sheet = models.ForeignKey(CaseSheet, on_delete=models.CASCADE, related_name="prescriptions")
+    remedy = models.CharField(max_length=100)
+    potency = models.CharField(max_length=50)
+    dosage = models.CharField(max_length=100)
+    frequency = models.CharField(max_length=100)
+    duration = models.CharField(max_length=100)
+    instructions = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
+
+class FollowUp(models.Model):
+    case_sheet = models.ForeignKey(CaseSheet, on_delete=models.CASCADE, related_name="followups")
+    date = models.DateTimeField(auto_now_add=True)
+    patient_response = models.TextField()
+    doctor_observation = models.TextField(blank=True)
+    next_plan = models.TextField(blank=True)
+    prescription = models.ForeignKey(Prescription, on_delete=models.SET_NULL, null=True, blank=True)

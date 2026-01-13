@@ -1,11 +1,22 @@
 import React, { useEffect, useState } from "react";
 import { Api } from "../api/api";
-import Layout from "../components/layout";
+import Layout from "../components/Layout";
+import { useAuth } from "../contexts/AuthContext";
+import { Link } from "react-router-dom";
 
 export default function PatientsPage() {
+  const { user } = useAuth();
   const [patients, setPatients] = useState([]);
 
-  const refresh = () => Api.listPatients().then(setPatients);
+  const refresh = async () => {
+    try {
+      const data = await Api.listPatients();
+      setPatients(data);
+    } catch (err) {
+      console.error("Failed to load patients", err);
+    }
+  };
+
   useEffect(() => {
     refresh();
   }, []);
@@ -13,8 +24,9 @@ export default function PatientsPage() {
   return (
     <Layout>
       <div className="grid">
-        <div className="card" style={{ gridColumn: "1/-1" }}>
+        <div className="card" style={{ gridColumn: "1 / -1" }}>
           <h3>Patients</h3>
+
           <div style={{ overflowX: "auto" }}>
             <table>
               <thead>
@@ -26,18 +38,29 @@ export default function PatientsPage() {
                   <th>Email</th>
                 </tr>
               </thead>
+
               <tbody>
-                {patients.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.id}</td>
-                    <td>
-                      {p.name}
+                {patients.length > 0 ? (
+                  patients.map((p) => (
+                    <tr key={p.id}>
+                      <td>
+                        <Link to={`/patients/${p.id}/casesheets`}>
+                          {p.id}
+                        </Link>
+                      </td>
+                      <td>{p.name}</td>
+                      <td>{p.date_of_birth || "-"}</td>
+                      <td>{p.phone || "-"}</td>
+                      <td>{p.email || "-"}</td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan="5" style={{ textAlign: "center" }}>
+                      No patients found
                     </td>
-                    <td>{p.date_of_birth || ""}</td>
-                    <td>{p.phone}</td>
-                    <td>{p.email}</td>
                   </tr>
-                ))}
+                )}
               </tbody>
             </table>
           </div>
