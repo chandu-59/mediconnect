@@ -13,7 +13,7 @@ import PatientForm from "./components/PatientForm";
 import CaseSheetForm from "./pages/Case_sheets/CaseSheetForm";
 import PatientTimelinePage from "./pages/PatientTimelinePage";
 import Prescriptions from "./pages/Case_sheets/Prescriptions";
-import CaseSheetPage from "./pages/Case_sheets/casesheetpage";
+import ComplaintPage from "./pages/Case_sheets/ComplaintPage";
 // ✅ Redirect doctors/patients to the right start page after login
 function RoleBasedRedirect() {
   const { user } = useAuth();
@@ -110,10 +110,10 @@ export default function App() {
           />
 
           <Route
-            path="/patients/:patientId/casesheets"
+            path="/patients/:patientId/complaint"
             element={
               <PrivateRoute roles={["doctor"]}>
-                <CaseSheetPage />
+                <ComplaintPage />
               </PrivateRoute>
             }
           />

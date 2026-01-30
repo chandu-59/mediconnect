@@ -176,6 +176,32 @@ getPrescriptionHistory(patientId) {
   return http(`${API_BASE}/patients/${patientId}/prescriptions/`);
 },
 
+// --- Patient Timeline (ALL patients) ---
+
+getAllPatientsTimeline() {
+  return http(`${API_BASE}/patients-timeline/`);
+},
+
+getPatientTimeline(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/timeline/`);
+},
+
+getPrescriptionHistory(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/prescriptions/`);
+},
+
+
+// --- Chief Complaints ---
+listChiefComplaints(patientId) {
+  return http(`${API_BASE}/patients/${patientId}/chiefcomplaints/`);
+},
+createChiefComplaint(data, patientId) {
+  return http(`${API_BASE}/patients/${patientId}/chiefcomplaints/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+},
+
 
 };
 

@@ -44,7 +44,7 @@ export default function PatientsPage() {
                   patients.map((p) => (
                     <tr key={p.id}>
                       <td>
-                        <Link to={`/patients/${p.id}/casesheets`}>
+                        <Link to={`/patients/${p.id}/complaint`}>
                           {p.id}
                         </Link>
                       </td>

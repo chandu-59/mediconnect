@@ -6,15 +6,17 @@ router = routers.DefaultRouter()
 router.register('doctors', DoctorViewSet)
 router.register('appointments', AppointmentViewSet, basename='appointments')
 router.register('availabilities', AvailabilityViewSet, basename='availabilities')
-router.register('appointments_by_doctor', AppointmentbyDoctorViewSet, basename='appointments_by_doctor')
-
+router.register(
+    'patients-timeline',
+    AllPatientsTimelineViewSet,
+    basename='patients-timeline'
+)
 
 urlpatterns = router.urls
 
 urlpatterns = router.urls + [
 
-    # Doctor creation
-    path('create_doctor/', CreateDoctorView.as_view({'post': 'create_doctor'}), name='create-doctor'),
+    
 
     # Patient-specific
     path(
@@ -34,4 +36,9 @@ urlpatterns = router.urls + [
         PrescriptionHistoryViewSet.as_view({'get': 'list'}),
         name='patient-prescriptions'
     ),
+
+    path('patients/<int:patient_id>/chiefcomplaints/', 
+         ChiefComplaintViewSet.as_view({'get': 'list', 'post': 'create'}), 
+         name='chiefcomplaints/', 
+         ),
 ]

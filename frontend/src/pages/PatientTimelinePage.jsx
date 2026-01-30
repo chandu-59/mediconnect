@@ -6,14 +6,17 @@ import { Api } from "../api/api";
 
 export default function PatientTimelinePage() {
   const { patientId } = useParams();
-  const [timeline, setTimeline] = useState([]);
+  const [patients, setPatients] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    Api.getPatientTimeline(patientId)
-      .then(setTimeline)
+     Api.getAllPatientsTimeline()
+    .then(setPatients)
+        .catch((err) => {
+          console.error("Failed to load timeline", err);
+        })
       .finally(() => setLoading(false));
-  }, [patientId]);
+  }, []);
 
   return (
     <Layout>
@@ -22,10 +25,10 @@ export default function PatientTimelinePage() {
 
         {loading ? (
           <p>Loading timeline...</p>
-        ) : timeline.length === 0 ? (
+        ) : patients.length === 0 ? (
           <p>No case history available.</p>
         ) : (
-          <Timeline items={timeline} />
+          <Timeline patients={patients} />
         )}
       </div>
     </Layout>

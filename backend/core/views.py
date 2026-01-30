@@ -1,63 +1,95 @@
-from rest_framework import viewsets, filters
+from django.utils import timezone
+from django.db.models import Prefetch
+
+from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework import status
 
-from .models import *
 from patients.models import User as Patient
-from .serializers import (
-    CaseSheetSerializer,
-    CaseSheetDetailSerializer,
-    FollowUpSerializer,
-    PrescriptionSerializer
+
+from .models import (
+    Doctor,
+    Availability,
+    Appointment,
+    CaseSheet,
+    ChiefComplaint,
+    Prescription,
+    FollowUp,
 )
 
 from .serializers import (
     DoctorSerializer,
+    AvailabilitySerializer,
     AppointmentSerializer,
-    AvailabilitySerializer
+    CaseSheetSerializer,
+    CaseSheetDetailSerializer,
+    ChiefComplaintSerializer,
+    PrescriptionSerializer,
+    FollowUpSerializer,
+    PatientTimelineSerializer,
 )
+
+
+# =========================
+# Doctor
+# =========================
 
 class DoctorViewSet(viewsets.ModelViewSet):
     queryset = Doctor.objects.filter(is_active=True)
     serializer_class = DoctorSerializer
     filter_backends = [filters.SearchFilter]
-    search_fields = ['first_name', 'last_name', 'speciality']
+    search_fields = ["first_name", "last_name", "speciality"]
 
-
-class AppointmentViewSet(viewsets.ModelViewSet):
-    queryset = Appointment.objects.all().order_by('-scheduled_at')
-    serializer_class = AppointmentSerializer
+# =========================
+# Availability
+# =========================
 
 class AvailabilityViewSet(viewsets.ModelViewSet):
     queryset = Availability.objects.all()
     serializer_class = AvailabilitySerializer
 
-class CreateDoctorView(viewsets.ViewSet):
-    def create_doctor(self, request, *args, **kwargs):
-        serializer = DoctorSerializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save()
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    
-class AppointmentbyDoctorViewSet(viewsets.ModelViewSet):
+
+# =========================
+# Appointment
+# =========================
+
+class AppointmentViewSet(viewsets.ModelViewSet):
     serializer_class = AppointmentSerializer
 
     def get_queryset(self):
-        queryset = Appointment.objects.all().order_by('-scheduled_at')
-        # print only doctor from querset
-        print("doctor columns from Queryset before filtering:", queryset.values_list('doctor', flat=True)) 
-        doctor_id = self.request.query_params.get('doctor_id')
+        qs = Appointment.objects.select_related(
+            "doctor",
+            "patient"
+        ).order_by("-scheduled_at")
+
+        doctor_id = self.request.query_params.get("doctor_id")
+        patient_id = self.request.query_params.get("patient_id")
+
         if doctor_id:
-            queryset = queryset.filter(doctor=doctor_id)
-        return queryset
+            qs = qs.filter(doctor_id=doctor_id)
+
+        if patient_id:
+            qs = qs.filter(patient_id=patient_id)
+
+        return qs
+
+# =========================
+# Case Sheet
+# =========================
 
 class CaseSheetViewSet(viewsets.ModelViewSet):
+    """
+    Handles:
+    - List case sheets for a patient
+    - Create case sheet (1 per patient)
+    - Retrieve full case sheet detail
+    """
+
     serializer_class = CaseSheetSerializer
 
     def get_queryset(self):
         patient_id = self.kwargs.get("patient_id")
+
         return CaseSheet.objects.filter(
             patient_id=patient_id
         ).order_by("-visit_date")
@@ -79,105 +111,177 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        today = timezone.now().date()
-
-        if CaseSheet.objects.filter(
-            patient=patient,
-        ).exists():
+        if CaseSheet.objects.filter(patient=patient).exists():
             return Response(
-                {"error": "Case sheet already exists for this patient."},
+                {"error": "Case sheet already exists for this patient"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-
+        print("data received for case sheet:", request.data)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(patient=patient)
 
-        return Response(
-            serializer.data,
-            status=status.HTTP_201_CREATED
-        )
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
 
-    def perform_create(self, serializer):
+    def retrieve(self, request, *args, **kwargs):
         """
-        🔑 Only place where serializer.save() must be called
+        Full case sheet detail:
+        CaseSheet → Complaints → Prescriptions → FollowUps
         """
-        serializer.save(patient=self.request._patient)
+        case_sheet = CaseSheet.objects.prefetch_related(
+            Prefetch(
+                "complaints",
+                queryset=ChiefComplaint.objects.prefetch_related("prescriptions")
+            ),
+            "followups",
+        ).get(pk=kwargs["pk"])
 
-    
-
-
-    def retrieve(self, request, pk=None):
-        """
-        Get full case sheet (detail view)
-        """
-        case_sheet = self.get_object()
         serializer = CaseSheetDetailSerializer(case_sheet)
         return Response(serializer.data)
 
-    @action(detail=True, methods=["post"])
-    def followups(self, request, pk=None):
-        """
-        Add follow-up to a case sheet
-        """
-        case_sheet = self.get_object()
-        serializer = FollowUpSerializer(data=request.data)
+
+# =========================
+# Chief Complaint
+# =========================
+
+class ChiefComplaintViewSet(viewsets.ModelViewSet):
+    serializer_class = ChiefComplaintSerializer
+
+    def get_queryset(self):
+        return ChiefComplaint.objects.filter(
+            case_sheet_id=self.kwargs.get("case_sheet_id")
+        ).order_by("visit_at")
+
+    def create(self, request, *args, **kwargs):
+        patient_id = self.kwargs.get("patient_id")
+
+        if not patient_id:
+            return Response(
+                {"error": "patient_id missing in URL"},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            patient = Patient.objects.get(id=patient_id)
+            cs = CaseSheet.objects.get(patient=patient)
+            if not cs:
+                return Response(
+                    {"error": "Case sheet not found for this patient"},
+                    status=status.HTTP_404_NOT_FOUND
+                )
+            latest_appt = Appointment.objects.filter(
+                patient=patient,
+            ).order_by("-scheduled_at").first()
+            if latest_appt:
+                reason = latest_appt.reason
+            else:
+                reason = "N/A"
+        except Patient.DoesNotExist:
+            return Response(
+                {"error": "Patient not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(case_sheet=case_sheet)
+        serializer.save(case_sheet=cs)
+        serializer.save(reason=reason)
+
+            
+
         return Response(serializer.data, status=status.HTTP_201_CREATED)
+    
 
-class PatientCaseSheetViewSet(viewsets.ViewSet):
-    def list(self, request, patient_id=None):
-        case_sheets = CaseSheet.objects.filter(
-            patient_id=patient_id
-        ).order_by('-visit_date')
 
-        serializer = CaseSheetSerializer(case_sheets, many=True)
-        return Response(serializer.data)
-    def create(self, request, patient_id=None):
-        """
-        Create a new case sheet for a patient
-        """
-        data = request.data.copy()
-        data['patient'] = patient_id
-        serializer = CaseSheetSerializer(data=data)
-        serializer.is_valid(raise_exception=True)
-        case_sheet = serializer.save()
-        return Response(
-            {"id": case_sheet.id, "case_status": case_sheet.case_status},
-            status=status.HTTP_201_CREATED
+
+# =========================
+# Prescription
+# =========================
+
+class PrescriptionViewSet(viewsets.ModelViewSet):
+    serializer_class = PrescriptionSerializer
+
+    def get_queryset(self):
+        return Prescription.objects.filter(
+            chief_complaint_id=self.kwargs.get("complaint_id")
         )
 
-class PatientTimelineViewSet(viewsets.ViewSet):
-    def list(self, request, patient_id=None):
-        timeline = []
+    def perform_create(self, serializer):
+        serializer.save(
+            chief_complaint_id=self.kwargs.get("complaint_id")
+        )
 
-        case_sheets = CaseSheet.objects.filter(patient_id=patient_id)
-        for cs in case_sheets:
-            timeline.append({
-                "type": "case_sheet",
-                "id": cs.id,
-                "date": cs.visit_date,
-                "summary": cs.chief_complaint_summary
-            })
 
-            followups = FollowUp.objects.filter(case_sheet=cs)
-            for f in followups:
-                timeline.append({
-                    "type": "followup",
-                    "id": f.id,
-                    "date": f.date,
-                    "summary": f.patient_response
-                })
+# =========================
+# Follow-Up
+# =========================
 
-        timeline.sort(key=lambda x: x["date"], reverse=True)
-        return Response(timeline)
+class FollowUpViewSet(viewsets.ModelViewSet):
+    serializer_class = FollowUpSerializer
 
-class PrescriptionHistoryViewSet(viewsets.ViewSet):
-    def list(self, request, patient_id=None):
-        prescriptions = Prescription.objects.filter(
-            case_sheet__patient_id=patient_id
-        ).order_by('-case_sheet__visit_date')
+    def get_queryset(self):
+        return FollowUp.objects.filter(
+            case_sheet_id=self.kwargs.get("case_sheet_id")
+        ).order_by("created_at")
 
-        serializer = PrescriptionSerializer(prescriptions, many=True)
-        return Response(serializer.data)
+    def perform_create(self, serializer):
+        serializer.save(
+            case_sheet_id=self.kwargs.get("case_sheet_id")
+        )
+
+
+# =========================
+# Patient Timeline (Read-Only)
+# =========================
+
+class PatientTimelineViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Patient → CaseSheets → Complaints → Prescriptions
+    Optimized for timeline UI
+    """
+
+    serializer_class = PatientTimelineSerializer
+
+    def get_queryset(self):
+        return Patient.objects.filter(
+            role="patient"
+        ).prefetch_related(
+            Prefetch(
+                "case_sheets",
+                queryset=CaseSheet.objects.order_by("-visit_date").prefetch_related(
+                    Prefetch(
+                        "complaints",
+                        queryset=ChiefComplaint.objects.prefetch_related("prescriptions")
+                    )
+                )
+            )
+        )
+
+class AllPatientsTimelineViewSet(viewsets.ReadOnlyModelViewSet):
+    """
+    Timeline API:
+    Patient -> Case Sheets -> Chief Complaint summary
+    """
+    serializer_class = PatientTimelineSerializer
+    queryset = Patient.objects.filter(role = "patient" ).prefetch_related(
+    'case_sheets'
+)
+    
+
+# =========================
+# Prescription History (Patient-Level)
+# =========================
+
+class PrescriptionHistoryViewSet(viewsets.ReadOnlyModelViewSet):
+    serializer_class = PrescriptionSerializer
+
+    def get_queryset(self):
+        patient_id = self.kwargs.get("patient_id")
+
+        return Prescription.objects.filter(
+            chief_complaint__case_sheet__patient_id=patient_id
+        ).select_related(
+            "chief_complaint"
+        ).order_by(
+            "-chief_complaint__visit_at"
+        )
