@@ -14,9 +14,11 @@ export default function PatientTimelineItem({ patient }) {
         }}
       >
         <div>
-          <strong>{patient.name}</strong>
+          <strong>{patient.name || "-"}</strong>
           <div style={{ fontSize: 13, color: "#6b7280" }}>
-            Age: {patient.age}
+            Name: {patient.name || "-"} 
+            <br />
+            ID: {patient.id}
           </div>
         </div>
 

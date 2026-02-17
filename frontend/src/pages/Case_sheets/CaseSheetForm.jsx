@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react"
 import { Api } from "../../api/api"
 import Layout from "../../components/Layout"
+import VoiceDictation from "../../components/voice/VoiceDictation"
 
 const INITIAL_FORM = (patientId) => ({
   patient_id: patientId ?? "",
@@ -12,6 +13,8 @@ export default function CaseSheetForm({ patientId, onSaved }) {
   const [form, setForm] = useState(() => INITIAL_FORM(patientId))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
+    const [interimText, setInterimText] = useState("");
+  
 
   // Keep form in sync if patientId prop changes
   useEffect(() => {
@@ -89,6 +92,19 @@ export default function CaseSheetForm({ patientId, onSaved }) {
           Follow-up Visit
         </label>
 
+<VoiceDictation
+              onFinalText={(text) =>
+              setForm((prev) => ({
+                ...prev,
+                clinical_notes: prev.clinical_notes
+                  ? prev.clinical_notes + " " + text
+                  : text
+              }))
+            }
+
+              onInterimText={(text) => setInterimText(text)}
+              />
+
         {/* Clinical Notes */}
         <textarea
           className="input"
@@ -113,6 +129,13 @@ Plan / Prescription:
           }
           required
         />
+
+        {interimText && (
+  <div style={{ color: "#999", fontStyle: "italic" }}>
+    {interimText}
+  </div>
+)}
+
 
         {/* Actions */}
         <button

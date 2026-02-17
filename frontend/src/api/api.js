@@ -2,11 +2,13 @@ const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 async function http(url, options = {}) {
   const token = localStorage.getItem("token");
+  const isFormData = options.body instanceof FormData;
 
-  const headers = {
-    ...(options.headers || {}),
-    "Content-Type": "application/json",
-  };
+  const headers = { ...(options.headers || {}) };
+
+  if (!isFormData && !headers["Content-Type"]) {
+    headers["Content-Type"] = "application/json";
+  }
 
   if (
     token &&
@@ -198,7 +200,7 @@ listChiefComplaints(patientId) {
 createChiefComplaint(data, patientId) {
   return http(`${API_BASE}/patients/${patientId}/chiefcomplaints/`, {
     method: "POST",
-    body: JSON.stringify(data),
+    body: data instanceof FormData ? data : JSON.stringify(data),
   });
 },
 

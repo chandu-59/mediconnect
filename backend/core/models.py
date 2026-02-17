@@ -1,6 +1,29 @@
 import uuid
 from django.db import models
 from django.utils import timezone
+import os
+from django.utils.text import slugify
+
+# -------------------------
+# Helper function to generate unique filenames for uploaded files
+# -------------------------
+def voice_note_upload_path(instance, filename):
+    patient_id = instance.case_sheet.patient.id
+
+    # visit_at may not exist yet during first save
+    visit_at = instance.visit_at or timezone.now()
+
+    visit_folder = visit_at.strftime("%Y_%m_%d_%H_%M")
+
+    ext = filename.split(".")[-1]
+    filename = f"voice_{uuid.uuid4().hex[:8]}.{ext}"
+
+    return os.path.join(
+        "voice_notes",
+        str(patient_id),
+        visit_folder,
+        filename
+    )
 
 
 # -------------------------
@@ -161,6 +184,12 @@ class ChiefComplaint(models.Model):
     complaint = models.TextField()
     visit_summary = models.TextField(blank=True)
     visit_at = models.DateTimeField(auto_now_add=True)
+    voice_note = models.FileField(
+    upload_to=voice_note_upload_path,
+    blank=True,
+    null=True
+)
+
 
     def __str__(self):
         return f"Complaint #{self.id} – CaseSheet {self.case_sheet_id}"

@@ -131,6 +131,7 @@ class ChiefComplaintSerializer(serializers.ModelSerializer):
             "complaint",
             "visit_summary",
             "visit_at",
+            "voice_note",
             "prescriptions",
         ]
 

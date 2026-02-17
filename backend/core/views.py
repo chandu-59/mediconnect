@@ -4,6 +4,7 @@ from django.db.models import Prefetch
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 
 from patients.models import User as Patient
 
@@ -146,6 +147,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
 
 class ChiefComplaintViewSet(viewsets.ModelViewSet):
     serializer_class = ChiefComplaintSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
         return ChiefComplaint.objects.filter(
@@ -184,8 +186,7 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
 
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        serializer.save(case_sheet=cs)
-        serializer.save(reason=reason)
+        serializer.save(case_sheet=cs, complaint=reason)
 
             
 

@@ -150,7 +150,7 @@
 }
 
 /* Show menu */
-.dropdown:hover .dropdown-menu {
+.nav-links .dropdown:hover .dropdown-menu {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
