@@ -14,6 +14,7 @@ import CaseSheetForm from "./pages/Case_sheets/CaseSheetForm";
 import PatientTimelinePage from "./pages/PatientTimelinePage";
 import Prescriptions from "./pages/Case_sheets/Prescriptions";
 import ComplaintPage from "./pages/Case_sheets/ComplaintPage";
+import DoctorAvailabilityPage from "./pages/DoctorAvailabilityPage";
 // ✅ Redirect doctors/patients to the right start page after login
 function RoleBasedRedirect() {
   const { user } = useAuth();
@@ -114,6 +115,15 @@ export default function App() {
             element={
               <PrivateRoute roles={["doctor"]}>
                 <ComplaintPage />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/doctor/availability"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <DoctorAvailabilityPage />
               </PrivateRoute>
             }
           />

@@ -1,7 +1,7 @@
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
 
 async function http(url, options = {}) {
-  const token = localStorage.getItem("token");
+  const token = localStorage.getItem("token") || localStorage.getItem("access");
   const isFormData = options.body instanceof FormData;
 
   const headers = { ...(options.headers || {}) };
@@ -55,6 +55,7 @@ export const Api = {
       method: "POST",
       body: JSON.stringify(data),
     }).then((res) => {
+      localStorage.setItem("token", res.access);
       localStorage.setItem("access", res.access);
       localStorage.setItem("refresh", res.refresh);
       localStorage.setItem("user", JSON.stringify(res.user));
@@ -78,6 +79,7 @@ export const Api = {
       method: "POST",
       body: JSON.stringify(data),
     }).then((res) => {
+      localStorage.setItem("token", res.access);
       localStorage.setItem("access", res.access);
       localStorage.setItem("refresh", res.refresh);
       localStorage.setItem("user", JSON.stringify(res.user));
@@ -145,6 +147,48 @@ export const Api = {
     return http(`${API_BASE}/appointments/${doctor_id}/`);
   },
 
+  // --- Availabilities ---
+  listAvailabilities() {
+    return http(`${API_BASE}/availabilities/`);
+  },
+  createAvailability(data) {
+    return http(`${API_BASE}/availabilities/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  updateAvailability(id, data) {
+    return http(`${API_BASE}/availabilities/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+  deleteAvailability(id) {
+    return http(`${API_BASE}/availabilities/${id}/`, {
+      method: "DELETE",
+    });
+  },
+  listAvailabilityOverrides() {
+    return http(`${API_BASE}/availability-overrides/`);
+  },
+  createAvailabilityOverride(data) {
+    return http(`${API_BASE}/availability-overrides/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  updateAvailabilityOverride(id, data) {
+    return http(`${API_BASE}/availability-overrides/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+  deleteAvailabilityOverride(id) {
+    return http(`${API_BASE}/availability-overrides/${id}/`, {
+      method: "DELETE",
+    });
+  },
+
 
 // --- Case Sheets ---
 
@@ -169,6 +213,9 @@ addFollowUp(caseSheetId, data) {
     body: JSON.stringify(data),
   });
 },
+listFollowUps(caseSheetId) {
+  return http(`${API_BASE}/casesheets/${caseSheetId}/followups/`);
+},
 
 getPatientTimeline(patientId) {
   return http(`${API_BASE}/patients/${patientId}/timeline/`);
@@ -176,20 +223,20 @@ getPatientTimeline(patientId) {
 
 getPrescriptionHistory(patientId) {
   return http(`${API_BASE}/patients/${patientId}/prescriptions/`);
+},
+listPrescriptionsByComplaint(complaintId) {
+  return http(`${API_BASE}/complaints/${complaintId}/prescriptions/`);
+},
+createPrescription(complaintId, data) {
+  return http(`${API_BASE}/complaints/${complaintId}/prescriptions/`, {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
 },
 
 // --- Patient Timeline (ALL patients) ---
-
 getAllPatientsTimeline() {
   return http(`${API_BASE}/patients-timeline/`);
-},
-
-getPatientTimeline(patientId) {
-  return http(`${API_BASE}/patients/${patientId}/timeline/`);
-},
-
-getPrescriptionHistory(patientId) {
-  return http(`${API_BASE}/patients/${patientId}/prescriptions/`);
 },
 
 

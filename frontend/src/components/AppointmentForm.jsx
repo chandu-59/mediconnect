@@ -3,25 +3,71 @@ import { Api } from '../api/api'
 import { useAuth } from '../contexts/AuthContext'
 
 export default function AppointmentForm({ onCreated }){
-  const [patients, setPatients] = useState([])
   const [doctors, setDoctors] = useState([])
   const [form, setForm] = useState({ patient:'', doctor:'', scheduled_at:'', reason:'' })
+  const [submitError, setSubmitError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const onChange = e => setForm({ ...form, [e.target.name]: e.target.value })
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
 
-  console.log("user name:", user?.name || "No user logged in");
-  // include user in the form data
-  form.patient = user?.id || form.patient; // Use user ID if available
-  console.log("Submitting appointment form with data:", {form, user});
   useEffect(() => {
     Api.listDoctors().then(setDoctors)
   }, [])
 
+  const selectedDoctor = doctors.find((d) => Number(d.id) === Number(form.doctor))
+
+  const availabilityText = (selectedDoctor?.availabilities || [])
+    .filter((a) => a.is_active)
+    .map((a) => `${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"][a.weekday]} ${a.start_time?.slice(0, 5)}-${a.end_time?.slice(0, 5)}`)
+    .join(", ")
+
+  function isWithinDoctorAvailability() {
+    if (!selectedDoctor || !form.scheduled_at) return true
+
+    const toHM = (value) => (value ? value.slice(0, 5) : "")
+    const dt = new Date(form.scheduled_at)
+    if (Number.isNaN(dt.getTime())) return false
+
+    const weekday = (dt.getDay() + 6) % 7
+    const current = dt.toTimeString().slice(0, 5)
+    const localDate = form.scheduled_at.split("T")[0]
+
+    const overridesForDate = (selectedDoctor.day_availability_overrides || []).filter(
+      (o) => o.date === localDate
+    )
+
+    if (overridesForDate.length > 0) {
+      return overridesForDate.some(
+        (o) => o.is_active && toHM(o.start_time) <= current && toHM(o.end_time) >= current
+      )
+    }
+
+    const weeklySlots = (selectedDoctor.availabilities || []).filter((a) => a.is_active)
+    return weeklySlots.some(
+      (a) => Number(a.weekday) === weekday && toHM(a.start_time) <= current && toHM(a.end_time) >= current
+    )
+  }
+
   async function onSubmit(e){
     e.preventDefault()
-    const created = await Api.createAppt(form)
-    onCreated?.(created)
-    setForm({ patient:'', doctor:'', scheduled_at:'', reason:'' })
+    setSubmitError('')
+
+    try {
+      setSubmitting(true)
+      const payload = { ...form, patient: user?.id || form.patient }
+      const created = await Api.createAppt(payload)
+      onCreated?.(created)
+      setForm({ patient:'', doctor:'', scheduled_at:'', reason:'' })
+    } catch (err) {
+      setSubmitError(
+        err?.data?.scheduled_at?.[0] ||
+        err?.data?.non_field_errors?.[0] ||
+        err?.message ||
+        "Failed to create appointment."
+      )
+    } finally {
+      setSubmitting(false)
+    }
   }
 function getMinDateTime(selected) {
   const now = new Date()
@@ -51,7 +97,8 @@ function getMinDateTime(selected) {
 const isPast =
   form.scheduled_at &&
   new Date(form.scheduled_at) < new Date()
-
+const violatesAvailability =
+  form.doctor && form.scheduled_at && !isWithinDoctorAvailability()
 
   return (
     <div className="form-container">
@@ -76,6 +123,12 @@ const isPast =
         </select>
       </div>
 
+      {selectedDoctor && (
+        <p className="help-text" style={{ marginTop: 6 }}>
+          Available: {availabilityText || "No active availability configured"}
+        </p>
+      )}
+
       <div>
         <label className="label">Scheduled at</label>
         <input
@@ -91,6 +144,11 @@ const isPast =
       {isPast && (
         <p style={{ color: 'red', fontSize: '14px', marginTop: '4px' }}>
           Please select the current time or a future time.
+        </p>
+      )}
+      {violatesAvailability && !isPast && (
+        <p style={{ color: 'red', fontSize: '14px', marginTop: '4px' }}>
+          Selected time looks unavailable for this doctor.
         </p>
       )}
      
@@ -119,9 +177,12 @@ const isPast =
       </div>
       <br />
 
-      <button className="btn-primary" type="submit">
-        Create Appointment
+      <button className="btn-primary" type="submit" disabled={submitting || isPast}>
+        {submitting ? "Creating..." : "Create Appointment"}
       </button>
+      {submitError && (
+        <p style={{ color: 'red', fontSize: '14px', marginTop: '8px' }}>{submitError}</p>
+      )}
     </form>
   </div>
   )

@@ -4,6 +4,7 @@ from django.utils import timezone
 from .models import (
     Doctor,
     Availability,
+    DayAvailabilityOverride,
     Appointment,
     CaseSheet,
     ChiefComplaint,
@@ -34,6 +35,57 @@ class AvailabilitySerializer(serializers.ModelSerializer):
             "end_time",
             "is_active",
         ]
+        extra_kwargs = {
+            "doctor": {"required": False},
+        }
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        start_time = attrs.get("start_time") or getattr(self.instance, "start_time", None)
+        end_time = attrs.get("end_time") or getattr(self.instance, "end_time", None)
+
+        if start_time and end_time and start_time >= end_time:
+            raise serializers.ValidationError(
+                {"end_time": "End time must be later than start time."}
+            )
+
+        return attrs
+
+
+class DayAvailabilityOverrideSerializer(serializers.ModelSerializer):
+    doctor_name = serializers.CharField(
+        source="doctor.__str__",
+        read_only=True
+    )
+
+    class Meta:
+        model = DayAvailabilityOverride
+        fields = [
+            "id",
+            "doctor",
+            "doctor_name",
+            "date",
+            "start_time",
+            "end_time",
+            "is_active",
+        ]
+        extra_kwargs = {
+            "doctor": {"required": False},
+        }
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        start_time = attrs.get("start_time") or getattr(self.instance, "start_time", None)
+        end_time = attrs.get("end_time") or getattr(self.instance, "end_time", None)
+
+        if start_time and end_time and start_time >= end_time:
+            raise serializers.ValidationError(
+                {"end_time": "End time must be later than start time."}
+            )
+
+        return attrs
 
 
 # =========================
@@ -41,6 +93,10 @@ class AvailabilitySerializer(serializers.ModelSerializer):
 # =========================
 class DoctorSerializer(serializers.ModelSerializer):
     availabilities = AvailabilitySerializer(
+        many=True,
+        read_only=True
+    )
+    day_availability_overrides = DayAvailabilityOverrideSerializer(
         many=True,
         read_only=True
     )
@@ -58,6 +114,7 @@ class DoctorSerializer(serializers.ModelSerializer):
             "bio",
             "is_active",
             "availabilities",
+            "day_availability_overrides",
             "whatsapp",
         ]
 
@@ -104,6 +161,70 @@ class AppointmentSerializer(serializers.ModelSerializer):
             )
         return value
 
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+
+        doctor = attrs.get("doctor") or getattr(self.instance, "doctor", None)
+        scheduled_at = attrs.get("scheduled_at") or getattr(self.instance, "scheduled_at", None)
+
+        if not doctor or not scheduled_at:
+            return attrs
+
+        local_dt = timezone.localtime(scheduled_at)
+        local_date = local_dt.date()
+        weekday = local_dt.weekday()
+        slot_time = local_dt.time().replace(second=0, microsecond=0)
+
+        day_override_qs = DayAvailabilityOverride.objects.filter(
+            doctor=doctor,
+            date=local_date,
+        )
+
+        if day_override_qs.exists():
+            is_available = day_override_qs.filter(
+                is_active=True,
+                start_time__lte=slot_time,
+                end_time__gte=slot_time,
+            ).exists()
+        else:
+            is_available = Availability.objects.filter(
+                doctor=doctor,
+                is_active=True,
+                weekday=weekday,
+                start_time__lte=slot_time,
+                end_time__gte=slot_time,
+            ).exists()
+
+        if not is_available:
+            raise serializers.ValidationError(
+                {
+                    "scheduled_at": (
+                        "Doctor is unavailable at this time. "
+                        "If there is a one-day override, only that day's slots are valid."
+                    )
+                }
+            )
+
+        overlapping = Appointment.objects.filter(
+            doctor=doctor,
+            scheduled_at=scheduled_at,
+        ).exclude(status="cancelled")
+
+        if self.instance:
+            overlapping = overlapping.exclude(pk=self.instance.pk)
+
+        if overlapping.exists():
+            raise serializers.ValidationError(
+                {
+                    "scheduled_at": (
+                        "This slot is already booked for the doctor. "
+                        "Please choose another time."
+                    )
+                }
+            )
+
+        return attrs
+
 
 # =========================
 # Prescription
@@ -112,6 +233,7 @@ class PrescriptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Prescription
         fields = "__all__"
+        read_only_fields = ["chief_complaint"]
 
 
 # =========================
@@ -155,7 +277,7 @@ class FollowUpSerializer(serializers.ModelSerializer):
     class Meta:
         model = FollowUp
         fields = "__all__"
-        read_only_fields = ["created_at"]
+        read_only_fields = ["created_at", "case_sheet"]
 
 
 # =========================

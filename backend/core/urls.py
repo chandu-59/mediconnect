@@ -6,6 +6,7 @@ router = routers.DefaultRouter()
 router.register('doctors', DoctorViewSet)
 router.register('appointments', AppointmentViewSet, basename='appointments')
 router.register('availabilities', AvailabilityViewSet, basename='availabilities')
+router.register('availability-overrides', DayAvailabilityOverrideViewSet, basename='availability-overrides')
 router.register(
     'patients-timeline',
     AllPatientsTimelineViewSet,
@@ -24,6 +25,16 @@ urlpatterns = router.urls + [
         CaseSheetViewSet.as_view({'get': 'list', 'post': 'create'}),
         name='patient-casesheets'
     ),
+    path(
+        'casesheets/<int:pk>/',
+        CaseSheetViewSet.as_view({'get': 'retrieve'}),
+        name='casesheet-detail'
+    ),
+    path(
+        'casesheets/<int:case_sheet_id>/followups/',
+        FollowUpViewSet.as_view({'get': 'list', 'post': 'create'}),
+        name='casesheet-followups'
+    ),
 
     path(
         'patients/<int:patient_id>/timeline/',
@@ -41,4 +52,9 @@ urlpatterns = router.urls + [
          ChiefComplaintViewSet.as_view({'get': 'list', 'post': 'create'}), 
          name='chiefcomplaints/', 
          ),
+    path(
+        'complaints/<int:complaint_id>/prescriptions/',
+        PrescriptionViewSet.as_view({'get': 'list', 'post': 'create'}),
+        name='complaint-prescriptions'
+    ),
 ]

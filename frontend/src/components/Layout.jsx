@@ -1,4 +1,3 @@
-// src/components/Layout.jsx
 import React from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
@@ -10,36 +9,32 @@ export default function Layout({ children }) {
   return (
     <div className="dashboard-grid">
       <div className="header-bar">
-        <h2 className="welcome-text">
-          Welcome, {user?.name || "User"}
-        </h2>
+        <h2 className="welcome-text">Welcome, {user?.name || "User"}</h2>
 
         <nav className="nav-links">
           <Link to="/dashboard">Dashboard</Link>
 
           {user?.role === "doctor" && (
-            <div className="dropdown">
-              <button type="button" className="dropdown-trigger">
-                Patients <span className="caret">▾</span>
-              </button>
+            <>
+              <Link to="/doctor/availability">Availability</Link>
 
-              <div className="dropdown-menu">
-                <Link to="/patients">Patient List</Link>
-                <Link to="/patients/new">New Patient</Link>
+              <div className="dropdown">
+                <button type="button" className="dropdown-trigger">
+                  Patients <span className="caret">v</span>
+                </button>
 
-                <div className="dropdown-divider"></div>
-
-                <div className="dropdown-section-title">
-                  Patient Workspace
+                <div className="dropdown-menu">
+                  <Link to="/patients">Patient List</Link>
+                  <Link to="/patients/new">New Patient</Link>
+                  <div className="dropdown-divider"></div>
+                  <div className="dropdown-section-title">Patient Workspace</div>
+                  <Link to="/patients/case-sheets/new">New Case Sheet</Link>
+                  <Link to="/patients/case-sheets/follow-ups">Follow-ups</Link>
+                  <Link to="/patients/case-sheets/prescriptions">Prescription History</Link>
+                  <Link to="/patients/timeline">Timeline View</Link>
                 </div>
-
-                <Link to="/patients/case-sheets/new">New Case Sheet</Link>
-                <Link to="/patients/case-sheets/follow-ups">Follow-ups</Link>
-                <Link to="/patients/case-sheets/prescriptions">Prescription History</Link>
-                <Link to="/patients/timeline">Timeline View</Link>
               </div>
-            </div>
-
+            </>
           )}
         </nav>
 

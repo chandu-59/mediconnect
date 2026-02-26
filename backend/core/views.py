@@ -5,12 +5,15 @@ from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.exceptions import PermissionDenied
 
 from patients.models import User as Patient
 
 from .models import (
     Doctor,
     Availability,
+    DayAvailabilityOverride,
     Appointment,
     CaseSheet,
     ChiefComplaint,
@@ -21,6 +24,7 @@ from .models import (
 from .serializers import (
     DoctorSerializer,
     AvailabilitySerializer,
+    DayAvailabilityOverrideSerializer,
     AppointmentSerializer,
     CaseSheetSerializer,
     CaseSheetDetailSerializer,
@@ -46,8 +50,47 @@ class DoctorViewSet(viewsets.ModelViewSet):
 # =========================
 
 class AvailabilityViewSet(viewsets.ModelViewSet):
-    queryset = Availability.objects.all()
     serializer_class = AvailabilitySerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = Availability.objects.select_related("doctor").all()
+        user = self.request.user
+
+        if getattr(user, "role", None) == "doctor" and user.doctor_id:
+            return qs.filter(doctor_id=user.doctor_id)
+
+        return qs.none()
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if getattr(user, "role", None) == "doctor" and user.doctor_id:
+            serializer.save(doctor_id=user.doctor_id)
+            return
+
+        raise PermissionDenied("Only logged-in doctors can manage availability.")
+
+
+class DayAvailabilityOverrideViewSet(viewsets.ModelViewSet):
+    serializer_class = DayAvailabilityOverrideSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        qs = DayAvailabilityOverride.objects.select_related("doctor").all()
+        user = self.request.user
+
+        if getattr(user, "role", None) == "doctor" and user.doctor_id:
+            return qs.filter(doctor_id=user.doctor_id)
+
+        return qs.none()
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if getattr(user, "role", None) == "doctor" and user.doctor_id:
+            serializer.save(doctor_id=user.doctor_id)
+            return
+
+        raise PermissionDenied("Only logged-in doctors can manage one-day overrides.")
 
 
 # =========================
@@ -90,10 +133,10 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         patient_id = self.kwargs.get("patient_id")
-
-        return CaseSheet.objects.filter(
-            patient_id=patient_id
-        ).order_by("-visit_date")
+        qs = CaseSheet.objects.all().order_by("-visit_date")
+        if patient_id:
+            qs = qs.filter(patient_id=patient_id)
+        return qs
 
     def create(self, request, *args, **kwargs):
         patient_id = self.kwargs.get("patient_id")
@@ -150,9 +193,15 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
     parser_classes = [MultiPartParser, FormParser, JSONParser]
 
     def get_queryset(self):
-        return ChiefComplaint.objects.filter(
-            case_sheet_id=self.kwargs.get("case_sheet_id")
-        ).order_by("visit_at")
+        patient_id = self.kwargs.get("patient_id")
+        case_sheet_id = self.kwargs.get("case_sheet_id")
+
+        qs = ChiefComplaint.objects.all().order_by("visit_at")
+        if patient_id:
+            qs = qs.filter(case_sheet__patient_id=patient_id)
+        if case_sheet_id:
+            qs = qs.filter(case_sheet_id=case_sheet_id)
+        return qs
 
     def create(self, request, *args, **kwargs):
         patient_id = self.kwargs.get("patient_id")
@@ -165,26 +214,41 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
 
         try:
             patient = Patient.objects.get(id=patient_id)
-            cs = CaseSheet.objects.get(patient=patient)
-            if not cs:
-                return Response(
-                    {"error": "Case sheet not found for this patient"},
-                    status=status.HTTP_404_NOT_FOUND
-                )
-            latest_appt = Appointment.objects.filter(
-                patient=patient,
-            ).order_by("-scheduled_at").first()
-            if latest_appt:
-                reason = latest_appt.reason
-            else:
-                reason = "N/A"
         except Patient.DoesNotExist:
             return Response(
                 {"error": "Patient not found"},
                 status=status.HTTP_404_NOT_FOUND
             )
+        try:
+            cs = CaseSheet.objects.get(patient=patient)
+        except CaseSheet.DoesNotExist:
+            return Response(
+                {"error": "Case sheet not found for this patient"},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
-        serializer = self.get_serializer(data=request.data)
+        appointment_id = request.data.get("appointment_id")
+        selected_appt = None
+
+        if appointment_id:
+            selected_appt = Appointment.objects.filter(
+                id=appointment_id,
+                patient=patient
+            ).first()
+
+        if selected_appt:
+            reason = selected_appt.reason or "N/A"
+        else:
+            latest_appt = Appointment.objects.filter(
+                patient=patient,
+                status__in=["approved", "done"],
+            ).order_by("-scheduled_at").first()
+            reason = latest_appt.reason if latest_appt else "N/A"
+
+        complaint_data = request.data.copy()
+        complaint_data.pop("appointment_id", None)
+
+        serializer = self.get_serializer(data=complaint_data)
         serializer.is_valid(raise_exception=True)
         serializer.save(case_sheet=cs, complaint=reason)
 
@@ -244,8 +308,10 @@ class PatientTimelineViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PatientTimelineSerializer
 
     def get_queryset(self):
+        patient_id = self.kwargs.get("patient_id")
         return Patient.objects.filter(
-            role="patient"
+            role="patient",
+            id=patient_id
         ).prefetch_related(
             Prefetch(
                 "case_sheets",

@@ -1,5 +1,5 @@
 from django.contrib import admin
-from .models import Doctor, Availability, Appointment
+from .models import Doctor, Availability, DayAvailabilityOverride, Appointment
 from patients.models import User
 @admin.register(Doctor)
 class DoctorAdmin(admin.ModelAdmin):
@@ -12,6 +12,11 @@ class DoctorAdmin(admin.ModelAdmin):
 class AvailabilityAdmin(admin.ModelAdmin):
     list_display = ("doctor", "weekday", "start_time", "end_time", "is_active")
     list_filter = ("weekday", "is_active")
+
+@admin.register(DayAvailabilityOverride)
+class DayAvailabilityOverrideAdmin(admin.ModelAdmin):
+    list_display = ("doctor", "date", "start_time", "end_time", "is_active")
+    list_filter = ("date", "is_active")
 
 @admin.register(Appointment)
 class AppointmentAdmin(admin.ModelAdmin):

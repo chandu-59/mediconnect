@@ -80,6 +80,30 @@ class Availability(models.Model):
 
 
 # -------------------------
+# One-Day Availability Override
+# -------------------------
+class DayAvailabilityOverride(models.Model):
+    doctor = models.ForeignKey(
+        Doctor,
+        on_delete=models.CASCADE,
+        related_name="day_availability_overrides"
+    )
+    date = models.DateField()
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["doctor", "date", "start_time"]
+        indexes = [
+            models.Index(fields=["doctor", "date"]),
+        ]
+
+    def __str__(self):
+        return f"{self.date} {self.start_time}-{self.end_time} ({self.doctor})"
+
+
+# -------------------------
 # Appointment
 # -------------------------
 class Appointment(models.Model):
@@ -207,14 +231,7 @@ class Prescription(models.Model):
         blank=True
     )
 
-    remedy = models.CharField(max_length=100)
-    potency = models.CharField(max_length=50)
-    dosage = models.CharField(max_length=100)
-    frequency = models.CharField(max_length=100)
-    duration = models.CharField(max_length=100)
-
-    instructions = models.TextField(blank=True)
-    notes = models.TextField(blank=True)
+    Prescription = models.TextField( blank=True, null=True)
 
     def __str__(self):
         return f"{self.remedy} ({self.potency})"
