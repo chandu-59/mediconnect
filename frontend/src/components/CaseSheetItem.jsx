@@ -102,8 +102,7 @@ export default function CaseSheetItem({ caseSheet }) {
               <ul style={{ paddingLeft: 18 }}>
                 {selectedComplaint.prescriptions.map((p, i) => (
                   <li key={i}>
-                    {p.remedy || "Prescription item"}
-                    {p.potency ? ` (${p.potency})` : ""}
+                    {p.prescription_text || "Prescription item"}
                   </li>
                 ))}
               </ul>

@@ -1,6 +1,33 @@
 # app/permissions.py
 from rest_framework import permissions
 
+
+class IsDoctor(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user, "role", None) == "doctor"
+        )
+
+
+class IsPatient(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user, "role", None) == "patient"
+        )
+
+
+class IsDoctorOrPatient(permissions.BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and getattr(request.user, "role", None) in ("doctor", "patient")
+        )
+
 class IsOwnerOrReadOnly(permissions.BasePermission):
     """
     Custom permission: Only owners (doctor or patient) can view/edit their own records.

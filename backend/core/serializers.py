@@ -232,7 +232,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
 class PrescriptionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Prescription
-        fields = "__all__"
+        fields = ["id", "chief_complaint", "prescription_text"]
         read_only_fields = ["chief_complaint"]
 
 

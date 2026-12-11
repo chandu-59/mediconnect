@@ -1,8 +1,18 @@
-import React from "react";
+import React, { useEffect } from "react";
 
 export default function ModalCard({ title, children, onClose }) {
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.key === "Escape") onClose();
+    }
+
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [onClose]);
+
   return (
     <div
+      role="presentation"
       style={{
         position: "fixed",
         inset: 0,
@@ -15,9 +25,13 @@ export default function ModalCard({ title, children, onClose }) {
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         className="card"
         style={{
           width: "600px",
+          maxWidth: "calc(100vw - 32px)",
           maxHeight: "80vh",
           overflowY: "auto",
           padding: 20,
@@ -34,8 +48,8 @@ export default function ModalCard({ title, children, onClose }) {
           }}
         >
           <strong>{title}</strong>
-          <button className="btn btn-xs" onClick={onClose}>
-            ✕
+          <button className="btn btn-xs" onClick={onClose} aria-label="Close dialog">
+            ×
           </button>
         </div>
 

@@ -32,3 +32,6 @@ Open the app in the browser. The frontend expects the API at `http://127.0.0.1:8
 ## Notes
 - WhatsApp linking uses `https://wa.me/<digits>?text=...`.
 - For production, use Postgres, HTTPS, authentication, and stricter CORS.
+- Copy `backend/.env.example` and `frontend/.env.example` before running locally.
+- The backend requires Django 5.1 and the pinned Django REST Framework packages.
+- API authentication uses JWT access and refresh tokens. The frontend refreshes expired access tokens automatically.

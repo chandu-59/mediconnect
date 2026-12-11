@@ -224,8 +224,7 @@ export default function FollowUpsPage() {
                   <option value="">None</option>
                   {prescriptions.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.remedy || `Prescription #${p.id}`}
-                      {p.potency ? ` (${p.potency})` : ""}
+                      {p.prescription_text || `Prescription #${p.id}`}
                     </option>
                   ))}
                 </select>

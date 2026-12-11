@@ -5,7 +5,7 @@ from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
 
 from patients.models import User as Patient
@@ -33,6 +33,7 @@ from .serializers import (
     FollowUpSerializer,
     PatientTimelineSerializer,
 )
+from .permissions import IsDoctor, IsPatient
 
 
 # =========================
@@ -44,6 +45,14 @@ class DoctorViewSet(viewsets.ModelViewSet):
     serializer_class = DoctorSerializer
     filter_backends = [filters.SearchFilter]
     search_fields = ["first_name", "last_name", "speciality"]
+
+    def get_permissions(self):
+        if self.action in ("list", "retrieve"):
+            return [AllowAny()]
+        return [IsAuthenticated(), IsDoctor()]
+
+    def get_queryset(self):
+        return super().get_queryset()
 
 # =========================
 # Availability
@@ -99,12 +108,25 @@ class DayAvailabilityOverrideViewSet(viewsets.ModelViewSet):
 
 class AppointmentViewSet(viewsets.ModelViewSet):
     serializer_class = AppointmentSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in ("update", "partial_update", "destroy"):
+            if getattr(self.request.user, "role", None) != "doctor":
+                return [IsAuthenticated(), IsDoctor()]
+        return super().get_permissions()
 
     def get_queryset(self):
         qs = Appointment.objects.select_related(
             "doctor",
             "patient"
         ).order_by("-scheduled_at")
+
+        user = self.request.user
+        if getattr(user, "role", None) == "doctor" and user.doctor_id:
+            qs = qs.filter(doctor_id=user.doctor_id)
+        elif getattr(user, "role", None) == "patient":
+            qs = qs.filter(patient=user)
 
         doctor_id = self.request.query_params.get("doctor_id")
         patient_id = self.request.query_params.get("patient_id")
@@ -116,6 +138,18 @@ class AppointmentViewSet(viewsets.ModelViewSet):
             qs = qs.filter(patient_id=patient_id)
 
         return qs
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if getattr(user, "role", None) == "patient":
+            serializer.save(patient=user)
+            return
+        if getattr(user, "role", None) == "doctor":
+            patient_id = self.request.data.get("patient")
+            if patient_id:
+                serializer.save(doctor_id=user.doctor_id)
+                return
+        serializer.save()
 
 # =========================
 # Case Sheet
@@ -130,10 +164,19 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
     """
 
     serializer_class = CaseSheetSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsAuthenticated(), IsDoctor()]
+        return super().get_permissions()
 
     def get_queryset(self):
+        user = self.request.user
         patient_id = self.kwargs.get("patient_id")
         qs = CaseSheet.objects.all().order_by("-visit_date")
+        if getattr(user, "role", None) == "patient":
+            qs = qs.filter(patient=user)
         if patient_id:
             qs = qs.filter(patient_id=patient_id)
         return qs
@@ -160,7 +203,6 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
                 {"error": "Case sheet already exists for this patient"},
                 status=status.HTTP_400_BAD_REQUEST
             )
-        print("data received for case sheet:", request.data)
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(patient=patient)
@@ -191,12 +233,21 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
 class ChiefComplaintViewSet(viewsets.ModelViewSet):
     serializer_class = ChiefComplaintSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsAuthenticated(), IsDoctor()]
+        return super().get_permissions()
 
     def get_queryset(self):
+        user = self.request.user
         patient_id = self.kwargs.get("patient_id")
         case_sheet_id = self.kwargs.get("case_sheet_id")
 
         qs = ChiefComplaint.objects.all().order_by("visit_at")
+        if getattr(user, "role", None) == "patient":
+            qs = qs.filter(case_sheet__patient=user)
         if patient_id:
             qs = qs.filter(case_sheet__patient_id=patient_id)
         if case_sheet_id:
@@ -265,6 +316,7 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
 
 class PrescriptionViewSet(viewsets.ModelViewSet):
     serializer_class = PrescriptionSerializer
+    permission_classes = [IsAuthenticated, IsDoctor]
 
     def get_queryset(self):
         return Prescription.objects.filter(
@@ -283,11 +335,18 @@ class PrescriptionViewSet(viewsets.ModelViewSet):
 
 class FollowUpViewSet(viewsets.ModelViewSet):
     serializer_class = FollowUpSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_permissions(self):
+        if self.action in ("create", "update", "partial_update", "destroy"):
+            return [IsAuthenticated(), IsDoctor()]
+        return super().get_permissions()
 
     def get_queryset(self):
-        return FollowUp.objects.filter(
-            case_sheet_id=self.kwargs.get("case_sheet_id")
-        ).order_by("created_at")
+        qs = FollowUp.objects.filter(case_sheet_id=self.kwargs.get("case_sheet_id"))
+        if getattr(self.request.user, "role", None) == "patient":
+            qs = qs.filter(case_sheet__patient=self.request.user)
+        return qs.order_by("created_at")
 
     def perform_create(self, serializer):
         serializer.save(
@@ -306,9 +365,13 @@ class PatientTimelineViewSet(viewsets.ReadOnlyModelViewSet):
     """
 
     serializer_class = PatientTimelineSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         patient_id = self.kwargs.get("patient_id")
+        user = self.request.user
+        if getattr(user, "role", None) == "patient" and str(user.id) != str(patient_id):
+            return Patient.objects.none()
         return Patient.objects.filter(
             role="patient",
             id=patient_id
@@ -330,6 +393,7 @@ class AllPatientsTimelineViewSet(viewsets.ReadOnlyModelViewSet):
     Patient -> Case Sheets -> Chief Complaint summary
     """
     serializer_class = PatientTimelineSerializer
+    permission_classes = [IsAuthenticated, IsDoctor]
     queryset = Patient.objects.filter(role = "patient" ).prefetch_related(
     'case_sheets'
 )
@@ -341,9 +405,13 @@ class AllPatientsTimelineViewSet(viewsets.ReadOnlyModelViewSet):
 
 class PrescriptionHistoryViewSet(viewsets.ReadOnlyModelViewSet):
     serializer_class = PrescriptionSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         patient_id = self.kwargs.get("patient_id")
+        user = self.request.user
+        if getattr(user, "role", None) == "patient" and str(user.id) != str(patient_id):
+            return Prescription.objects.none()
 
         return Prescription.objects.filter(
             chief_complaint__case_sheet__patient_id=patient_id
