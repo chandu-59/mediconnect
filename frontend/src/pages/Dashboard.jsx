@@ -3,6 +3,7 @@ import { Api } from "../api/api";
 import AppointmentForm from "../components/AppointmentForm";
 import { useAuth } from "../contexts/AuthContext";
 import Layout from "../components/Layout";
+import ModalCard from "../components/ModalCard";
 import "../styles/Dashboard.css";
 
 /* ==============================
@@ -83,6 +84,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [saving, setSaving] = useState({});
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [rowError, setRowError] = useState({});
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
@@ -228,6 +230,10 @@ export default function Dashboard() {
   const handlePageChange = useCallback((p) => {
     setCurrentPage(p);
     window.scrollTo({ top: 0, behavior: "smooth" });
+  }, []);
+
+  const closeAppointmentDetails = useCallback(() => {
+    setSelectedAppointment(null);
   }, []);
 
   const handleSearchChange = useCallback((e) => {
@@ -566,19 +572,31 @@ const handleApprove = useCallback(
             {/* Patient View */}
             {!loading && !error && user?.role === "patient" && (
               <div className="appointments-table-wrapper">
-                <table className="appointments-table">
+                <table className="appointments-table patient-appointments-table">
                   <thead>
                     <tr>
                       <th>Doctor</th>
                       <th>Date & Time</th>
                       <th>Status</th>
                       <th>Contact</th>
+                      <th>Details</th>
                     </tr>
                   </thead>
                   <tbody>
                     {appts.length > 0 ? (
                       appts.map((a) => (
-                        <tr key={a.id}>
+                        <tr
+                          key={a.id}
+                          onClick={() => setSelectedAppointment(a)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter" || event.key === " ") {
+                              event.preventDefault();
+                              setSelectedAppointment(a);
+                            }
+                          }}
+                          tabIndex={0}
+                          aria-label={`View appointment ${a.appointment_code || a.id}`}
+                        >
                           <td>
                             <strong>{a.doctor_name}</strong>
                           </td>
@@ -589,7 +607,10 @@ const handleApprove = useCallback(
                           <td>
                             <button
                               className="icon-btn whatsapp-btn"
-                              onClick={() => handleContact(a)}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                handleContact(a);
+                              }}
                               aria-label={`Contact ${a.doctor_name} on WhatsApp`}
                               title={`Contact ${a.doctor_name} on WhatsApp`}
                               disabled={!!saving[a.id]}
@@ -597,11 +618,20 @@ const handleApprove = useCallback(
                               <WhatsappIcon size={24} variant="filled" />
                             </button>
                           </td>
+                          <td>
+                            <button
+                              type="button"
+                              className="appointment-details-button"
+                              onClick={() => setSelectedAppointment(a)}
+                            >
+                              View details
+                            </button>
+                          </td>
                         </tr>
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="4">
+                        <td colSpan="5">
                           <div className="empty-state">No appointments found. Book one now!</div>
                         </td>
                       </tr>
@@ -965,6 +995,34 @@ const handleApprove = useCallback(
           </div>
         </div>
       </div>
+      {selectedAppointment && user?.role === "patient" && (
+        <ModalCard
+          title={`Appointment ${selectedAppointment.appointment_code || `#${selectedAppointment.id}`}`}
+          onClose={closeAppointmentDetails}
+        >
+          <dl className="appointment-details-list">
+            <AppointmentDetail label="Appointment ID" value={selectedAppointment.id} />
+            <AppointmentDetail label="Appointment code" value={selectedAppointment.appointment_code} />
+            <AppointmentDetail label="Patient" value={selectedAppointment.patient_name || user.name} />
+            <AppointmentDetail label="Patient ID" value={selectedAppointment.patient} />
+            <AppointmentDetail label="Doctor" value={selectedAppointment.doctor_name} />
+            <AppointmentDetail label="Doctor ID" value={selectedAppointment.doctor} />
+            <AppointmentDetail label="Scheduled for" value={formatDateTime(selectedAppointment.scheduled_at)} />
+            <AppointmentDetail label="Status" value={selectedAppointment.status} />
+            <AppointmentDetail label="Reason" value={selectedAppointment.reason || "Not provided"} />
+            <AppointmentDetail label="Created at" value={formatDateTime(selectedAppointment.created_at)} />
+          </dl>
+        </ModalCard>
+      )}
     </Layout>
+  );
+}
+
+function AppointmentDetail({ label, value }) {
+  return (
+    <div className="appointment-details-row">
+      <dt>{label}</dt>
+      <dd>{value || "Not provided"}</dd>
+    </div>
   );
 }

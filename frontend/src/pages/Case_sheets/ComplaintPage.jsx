@@ -14,7 +14,7 @@ export const INITIAL_FORM = (patientId) => ({
 });
 
 const EMPTY_PRESCRIPTION = {
-  Prescription: "",
+  prescription_text: "",
 };
 
 export default function ComplaintPage() {
@@ -121,8 +121,8 @@ export default function ComplaintPage() {
       const createdComplaint = await Api.createChiefComplaint(payload, form.patient_id);
 
       const validPrescriptions = prescriptions
-        .map((p) => ({ ...p, Prescription: p.Prescription.trim() }))
-        .filter((p) => p.Prescription.length > 0);
+        .map((p) => ({ ...p, prescription_text: p.prescription_text.trim() }))
+        .filter((p) => p.prescription_text.length > 0);
 
       if (validPrescriptions.length > 0) {
         await Promise.all(
@@ -160,7 +160,7 @@ export default function ComplaintPage() {
   }, [form.complaint, form.visit_summary]);
 
   const validPrescriptionCount = useMemo(
-    () => prescriptions.filter((p) => p.Prescription.trim().length > 0).length,
+    () => prescriptions.filter((p) => p.prescription_text.trim().length > 0).length,
     [prescriptions]
   );
 
@@ -387,8 +387,8 @@ export default function ComplaintPage() {
                     type="text"
                     className="form-input"
                     placeholder="Medicine, dosage, frequency, duration"
-                    value={p.Prescription}
-                    onChange={(e) => updatePrescription(index, "Prescription", e.target.value)}
+                    value={p.prescription_text}
+                    onChange={(e) => updatePrescription(index, "prescription_text", e.target.value)}
                   />
                   <button
                     type="button"

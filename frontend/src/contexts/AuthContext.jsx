@@ -31,23 +31,13 @@ export function AuthProvider({ children }) {
 
   // --- Doctor signup ---
   const signupDoctor = async ({ first_name, last_name, email, password, phone }) => {
-    const res = await Api.signupDoctor({ first_name, last_name, email, password, phone, role: "doctor" });
-    setUser({ ...res.user, role: "doctor" });
-    setToken(res.access);
-    localStorage.setItem("user", JSON.stringify({ ...res.user, role: "doctor" }));
-    localStorage.setItem("token", res.access);
-
-    return res;
+    return Api.signupDoctor({ first_name, last_name, email, password, phone, role: "doctor" });
   
   };
 
   // --- Patient signup (optional, if not already handled somewhere else) ---
   const signup = async ({first_name, last_name, email, phone, password }) => {
-    const res = await Api.signup({first_name, last_name, email, phone, password });
-    setUser({ ...res.user, role: "patient" });
-    setToken(res.access);
-    localStorage.setItem("user", JSON.stringify({ ...res.user, role: "patient" }));
-    localStorage.setItem("token", res.access);
+    return Api.signup({ first_name, last_name, email, phone, password, role: "patient" });
   };
 
   // --- Logout for both roles ---
@@ -56,6 +46,8 @@ export function AuthProvider({ children }) {
     setToken(null);
     localStorage.removeItem("user");
     localStorage.removeItem("token");
+    localStorage.removeItem("access");
+    localStorage.removeItem("refresh");
   };
 
   const value = {

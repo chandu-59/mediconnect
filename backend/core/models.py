@@ -231,10 +231,10 @@ class Prescription(models.Model):
         blank=True
     )
 
-    Prescription = models.TextField( blank=True, null=True)
+    prescription_text = models.TextField(blank=True)
 
     def __str__(self):
-        return f"{self.remedy} ({self.potency})"
+        return self.prescription_text or f"Prescription #{self.pk}"
 
 
 # -------------------------

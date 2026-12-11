@@ -87,13 +87,7 @@ export default function Prescriptions() {
 
     return prescriptions.filter((item) => {
       const haystack = [
-        item.remedy,
-        item.potency,
-        item.dosage,
-        item.frequency,
-        item.duration,
-        item.instructions,
-        item.notes,
+        item.prescription_text,
       ]
         .filter(Boolean)
         .join(" ")
@@ -105,7 +99,7 @@ export default function Prescriptions() {
 
   const totalCount = prescriptions.length;
   const uniqueRemedies = new Set(
-    prescriptions.map((p) => (p.remedy || "").trim().toLowerCase()).filter(Boolean)
+    prescriptions.map((p) => (p.prescription_text || "").trim().toLowerCase()).filter(Boolean)
   ).size;
 
   return (
@@ -114,7 +108,7 @@ export default function Prescriptions() {
         <div className="prescription-page-header">
           <h2>Prescription History</h2>
           <p className="prescription-subtitle">
-            Select a patient to view previous remedies, dosage, and instructions.
+            Select a patient to view prescription history.
           </p>
         </div>
 
@@ -237,15 +231,11 @@ export default function Prescriptions() {
               {filteredPrescriptions.map((item) => (
                 <article key={item.id} className="prescription-item">
                   <div className="prescription-item-header">
-                    <h3>{item.remedy || "Unnamed Remedy"}</h3>
+                    <h3>{item.prescription_text || "Unnamed Prescription"}</h3>
                     <span className="prescription-id">Rx #{item.id}</span>
                   </div>
 
                   <div className="meta-grid">
-                    <MetaChip label="Potency" value={item.potency} />
-                    <MetaChip label="Dosage" value={item.dosage} />
-                    <MetaChip label="Frequency" value={item.frequency} />
-                    <MetaChip label="Duration" value={item.duration} />
                   </div>
 
                   {item.instructions && (

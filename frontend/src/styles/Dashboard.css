@@ -326,6 +326,88 @@ body {
   border-bottom: none;
 }
 
+.patient-appointments-table th:nth-child(1),
+.patient-appointments-table td:nth-child(1) {
+  width: 25%;
+}
+
+.patient-appointments-table th:nth-child(2),
+.patient-appointments-table td:nth-child(2) {
+  width: 25%;
+}
+
+.patient-appointments-table th:nth-child(3),
+.patient-appointments-table td:nth-child(3) {
+  width: 15%;
+}
+
+.patient-appointments-table th:nth-child(4),
+.patient-appointments-table td:nth-child(4) {
+  width: 15%;
+}
+
+.patient-appointments-table th:nth-child(5),
+.patient-appointments-table td:nth-child(5) {
+  width: 20%;
+}
+
+.patient-appointments-table tbody tr {
+  cursor: pointer;
+}
+
+.patient-appointments-table tbody tr:focus {
+  outline: 2px solid var(--primary-blue);
+  outline-offset: -2px;
+}
+
+.appointment-details-button {
+  padding: 6px 10px;
+  border: 1px solid var(--gray-300);
+  border-radius: 6px;
+  background: var(--white);
+  color: var(--primary-blue);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.appointment-details-button:hover {
+  background: var(--gray-50);
+}
+
+.appointment-details-list {
+  margin: 0;
+}
+
+.appointment-details-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) 2fr;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--gray-200);
+}
+
+.appointment-details-row:last-child {
+  border-bottom: 0;
+}
+
+.appointment-details-row dt {
+  color: var(--gray-600);
+  font-weight: 600;
+}
+
+.appointment-details-row dd {
+  margin: 0;
+  color: var(--gray-800);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .appointment-details-row {
+    grid-template-columns: 1fr;
+    gap: 4px;
+  }
+}
+
 .empty-state {
   display: block;
   text-align: center;

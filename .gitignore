@@ -11,3 +11,4 @@ backend/__pycache__/
 
 # Env
 **/.env
+backend/db.sqlite3

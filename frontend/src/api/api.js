@@ -31,6 +31,36 @@ async function http(url, options = {}) {
   }
 
   if (!res.ok) {
+    if (res.status === 401 && !url.includes("/patients/login/") && !url.includes("/patients/register/")) {
+      const refresh = localStorage.getItem("refresh");
+      if (refresh) {
+        try {
+          const refreshResponse = await fetch(`${API_BASE}/api/token/refresh/`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh }),
+          });
+          if (refreshResponse.ok) {
+            const refreshData = await refreshResponse.json();
+            localStorage.setItem("token", refreshData.access);
+            localStorage.setItem("access", refreshData.access);
+            if (refreshData.refresh) localStorage.setItem("refresh", refreshData.refresh);
+            headers["Authorization"] = `Bearer ${refreshData.access}`;
+            const retry = await fetch(url, { ...options, headers });
+            let retryData = null;
+            try {
+              retryData = await retry.json();
+            } catch {
+              retryData = null;
+            }
+            if (retry.ok) return retryData;
+          }
+        } catch {
+          // Fall through to the original authentication error.
+        }
+      }
+    }
+
     const error = new Error(
       data?.error ||
       data?.detail ||
@@ -120,7 +150,7 @@ export const Api = {
     return http(`${API_BASE}/patients/patients/`);
   },
   createPatient(data) {
-    return http(`${API_BASE}/patients/`, {
+    return http(`${API_BASE}/patients/patients/`, {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -144,7 +174,7 @@ export const Api = {
   },
 
   listApptsByDoctor(doctor_id) {
-    return http(`${API_BASE}/appointments/${doctor_id}/`);
+    return http(`${API_BASE}/appointments/?doctor_id=${encodeURIComponent(doctor_id)}`);
   },
 
   // --- Availabilities ---
