@@ -1,20 +1,42 @@
+import tempfile
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import SimpleTestCase, TestCase
+from django.conf import settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from django.utils import timezone
 from datetime import timedelta
+from pathlib import Path
 
 from patients.models import User
 from .models import Appointment, CaseSheet, ChiefComplaint, Doctor
 from .serializers import ChiefComplaintSerializer, MAX_VOICE_NOTE_SIZE
 
 
-class HealthCheckTests(SimpleTestCase):
+class PublicRouteTests(SimpleTestCase):
     def test_api_root_is_public(self):
-        response = self.client.get('/')
+        response = self.client.get('/api/')
 
         self.assertEqual(response.status_code, 200)
         self.assertIn('doctors', response.json())
+
+    def test_root_serves_frontend_shell(self):
+        with tempfile.TemporaryDirectory() as frontend_dir:
+            Path(frontend_dir, 'index.html').write_text(
+                '<html><div id="root"></div></html>',
+                encoding='utf-8',
+            )
+            templates = list(settings.TEMPLATES)
+            templates[0] = {
+                **templates[0],
+                'DIRS': [frontend_dir],
+            }
+
+            with override_settings(TEMPLATES=templates):
+                for path in ('/', '/doctors', '/dashboard', '/patients/1/complaint'):
+                    with self.subTest(path=path):
+                        response = self.client.get(path)
+                        self.assertEqual(response.status_code, 200)
+                        self.assertContains(response, '<div id="root"></div>')
 
     def test_health_check_is_public_and_returns_ok(self):
         response = self.client.get('/health/')

@@ -34,7 +34,7 @@ Deploy in **Asia Pacific (Mumbai), `ap-south-1`**. This guide starts after the V
 - **IAM:** Create an ECS task execution role for ECR image pulls and CloudWatch logs. Create a separate task role with least-privilege access to only the voice bucket/prefix.
 - **Secrets Manager:** Store the Django secret key and database credentials. Do not put secrets in source control, Docker images, or frontend variables.
 - **CloudWatch:** Create a log group with 30-day retention and alarms for task failures, high CPU/memory, ALB 5xx responses, and RDS storage/CPU.
-- **Frontend hosting:** Create a separate private S3 bucket for the built React app and a CloudFront distribution with Origin Access Control. Do not use the voice bucket for frontend assets.
+- **Frontend hosting:** The React app is built into the Django image and served by Django/WhiteNoise on the API hostname; no separate frontend S3 bucket or CloudFront distribution is required.
 - **TLS/DNS:** Request an ACM certificate for the API hostname in `ap-south-1` for the ALB. For a CloudFront custom domain, request its ACM certificate in `us-east-1`. Add Route 53 records after validation.
 
 ## 3. Check network and security-group rules
@@ -58,7 +58,7 @@ aws ecr get-login-password --region ap-south-1 |
 From the repository root:
 
 ```powershell
-docker build -t mediconnect-api .\backend
+docker build --platform linux/amd64 --build-arg VITE_API_BASE=https://api.madhavshomeo.in -f .\backend\Dockerfile -t mediconnect-api .
 docker tag mediconnect-api:latest <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/mediconnect-api:latest
 docker push <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/mediconnect-api:latest
 ```
@@ -74,7 +74,7 @@ For ongoing deployments, use unique image tags (for example, the Git commit SHA)
 
 Restrict the `mediconnect` environment's deployment branches to `main`. Configure the IAM role's OIDC trust policy to require audience `sts.amazonaws.com` and the exact environment `sub` above. Grant only ECR push permissions for this repository, ECS describe/register/update permissions for the deployment, and `iam:PassRole` for the task's existing execution and task roles. No AWS access keys should be stored in GitHub. ECS task secrets and runtime environment are inherited from the current task definition; the workflow only changes its container image.
 
-At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLayerAvailability`, `ecr:CompleteLayerUpload`, `ecr:InitiateLayerUpload`, `ecr:PutImage`, and `ecr:UploadLayerPart` on the target repository; `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, and `ecs:UpdateService`; and `iam:PassRole` limited to the task's execution and task roles with `iam:PassedToService=ecs-tasks.amazonaws.com`.
+At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLayerAvailability`, `ecr:BatchGetImage`, `ecr:CompleteLayerUpload`, `ecr:InitiateLayerUpload`, `ecr:PutImage`, and `ecr:UploadLayerPart` on the target repository; `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, and `ecs:UpdateService`; and `iam:PassRole` limited to the task's execution and task roles with `iam:PassedToService=ecs-tasks.amazonaws.com`.
 
 ## 5. Configure and deploy ECS
 
@@ -89,9 +89,9 @@ At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLa
    ```text
    DJANGO_ENV=production
    SECRET_KEY=<from Secrets Manager>
-   ALLOWED_HOSTS=api.example.com
-   CORS_ALLOWED_ORIGINS=https://app.example.com
-   CSRF_TRUSTED_ORIGINS=https://app.example.com
+   ALLOWED_HOSTS=api.madhavshomeo.in
+   CORS_ALLOWED_ORIGINS=https://api.madhavshomeo.in
+   CSRF_TRUSTED_ORIGINS=https://api.madhavshomeo.in
    DB_NAME=<database name>
    DB_USER=<database user>
    DB_PASSWORD=<from Secrets Manager>
@@ -115,19 +115,9 @@ At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLa
    Do not run migrations independently in every application task at startup.
 7. Confirm targets are healthy, inspect CloudWatch logs, and test the API over HTTPS.
 
-## 6. Build and publish the frontend
+## 6. Serve the frontend through Django
 
-1. Set `VITE_API_BASE` to the final HTTPS API URL (for example, `https://api.example.com`) before building. Vite embeds this value at build time.
-2. Build from `frontend/`:
-
-   ```powershell
-   npm ci
-   npm run build
-   ```
-
-3. Upload the contents of `frontend/dist/` to the frontend S3 bucket.
-4. Configure CloudFront to use the private bucket through Origin Access Control. For React Router paths, configure the distribution to serve `index.html` for SPA 403/404 responses.
-5. Add the frontend domain to Django's CORS allowlist, then invalidate the CloudFront cache after releases.
+The Docker build compiles the React app with `VITE_API_BASE=https://api.madhavshomeo.in`, collects its assets into WhiteNoise's static directory, and serves the SPA at `/`. The API endpoint index is available at `/api/`; existing API resource paths such as `/doctors/` remain unchanged. After a successful ECS deployment, visit `https://api.madhavshomeo.in/`.
 
 ## 7. Validate before real use
 

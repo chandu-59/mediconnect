@@ -6,6 +6,7 @@ from datetime import timedelta
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+FRONTEND_BUILD_DIR = BASE_DIR / 'frontend_dist'
 
 DJANGO_ENV = os.getenv('DJANGO_ENV', 'development').lower()
 IS_PRODUCTION = DJANGO_ENV == 'production'
@@ -63,7 +64,7 @@ ROOT_URLCONF = 'mediconnect.urls'
 TEMPLATES = [
     {
         'BACKEND': 'django.template.backends.django.DjangoTemplates',
-        'DIRS': [],
+        'DIRS': [FRONTEND_BUILD_DIR] if FRONTEND_BUILD_DIR.is_dir() else [],
         'APP_DIRS': True,
         'OPTIONS': {
             'context_processors': [
@@ -141,6 +142,8 @@ USE_TZ = True
 
 STATIC_URL = '/static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+if FRONTEND_BUILD_DIR.is_dir():
+    STATICFILES_DIRS = [FRONTEND_BUILD_DIR]
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Requests reach Django over HTTP from the ALB, which terminates HTTPS.
