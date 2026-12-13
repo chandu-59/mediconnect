@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import ModalCard from "./Modalcard";
+import ModalCard from "./ModalCard";
 
 export default function CaseSheetItem({ caseSheet }) {
   const [open, setOpen] = useState(false);
