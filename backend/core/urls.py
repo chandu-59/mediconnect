@@ -1,8 +1,18 @@
 from rest_framework import routers
+from rest_framework.permissions import AllowAny
 from .views import *
 from django.urls import path
 
-router = routers.DefaultRouter()
+
+class PublicAPIRootView(routers.APIRootView):
+    permission_classes = [AllowAny]
+
+
+class PublicDefaultRouter(routers.DefaultRouter):
+    APIRootView = PublicAPIRootView
+
+
+router = PublicDefaultRouter()
 router.register('doctors', DoctorViewSet)
 router.register('appointments', AppointmentViewSet, basename='appointments')
 router.register('availabilities', AvailabilityViewSet, basename='availabilities')
