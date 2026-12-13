@@ -179,6 +179,14 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
             qs = qs.filter(patient=user)
         if patient_id:
             qs = qs.filter(patient_id=patient_id)
+        if self.action == "retrieve":
+            qs = qs.prefetch_related(
+                Prefetch(
+                    "complaints",
+                    queryset=ChiefComplaint.objects.prefetch_related("prescriptions")
+                ),
+                "followups",
+            )
         return qs
 
     def create(self, request, *args, **kwargs):
@@ -214,14 +222,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
         Full case sheet detail:
         CaseSheet → Complaints → Prescriptions → FollowUps
         """
-        case_sheet = CaseSheet.objects.prefetch_related(
-            Prefetch(
-                "complaints",
-                queryset=ChiefComplaint.objects.prefetch_related("prescriptions")
-            ),
-            "followups",
-        ).get(pk=kwargs["pk"])
-
+        case_sheet = self.get_object()
         serializer = CaseSheetDetailSerializer(case_sheet)
         return Response(serializer.data)
 

@@ -2,7 +2,7 @@
 
 Deploy in **Asia Pacific (Mumbai), `ap-south-1`**. This guide starts after the VPC, subnet pairs, routes, NAT/VPC endpoints, security groups, and private voice-recordings bucket have been created.
 
-> The current backend still uses SQLite and local file storage. Complete Step 1 before deploying; the app is not production-ready as-is.
+> Local development defaults to SQLite and local file storage. Production settings use PostgreSQL and private S3 when `DJANGO_ENV=production`; AWS resources and environment variables below are still required.
 
 ## 1. Prepare the Django backend for production
 
@@ -17,9 +17,9 @@ Deploy in **Asia Pacific (Mumbai), `ap-south-1`**. This guide starts after the V
    - Configure private S3 media storage using the task's IAM role, not embedded AWS keys.
    - Read `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS` from environment variables.
    - Enable secure proxy/HTTPS settings for traffic forwarded by the ALB.
-3. Add a public, unauthenticated `GET /health/` endpoint returning HTTP 200. Configure the ALB target group's health check to use it.
-4. Set voice uploads to private S3 with signed access. Add upload size/type validation and test that unauthorized users cannot retrieve recordings.
-5. Add a `backend/Dockerfile` that installs requirements and runs:
+3. Add a public, unauthenticated `GET /health/` endpoint returning HTTP 200. Configure the ALB target group's health check to use it. The health endpoint normalizes ALB's private-IP `Host` header only for `/health/`; keep `ALLOWED_HOSTS` restricted to the public API hostname.
+4. Voice notes use private S3 objects and five-minute signed URLs in production. Uploads are limited to 10 MiB and validated as WebM, Ogg, or M4A audio. Keep S3 Block Public Access enabled and grant the ECS task role access only to the required bucket/prefix; API authorization must succeed before a signed URL is returned.
+5. `backend/Dockerfile` installs requirements, collects static files, and runs:
 
    ```text
    gunicorn mediconnect.wsgi:application --bind 0.0.0.0:8000 --workers 2 --access-logfile - --error-logfile -
@@ -65,6 +65,17 @@ docker push <ACCOUNT_ID>.dkr.ecr.ap-south-1.amazonaws.com/mediconnect-api:latest
 
 For ongoing deployments, use unique image tags (for example, the Git commit SHA) rather than reusing `latest`.
 
+### Automatic deployment from GitHub
+
+`.github/workflows/ci.yml` runs CI on pushes and pull requests. A push to `main` deploys to ECS only after both backend and frontend CI jobs pass. The deploy job pushes an image tagged with the commit SHA, creates a new revision of the task definition currently used by the ECS service, updates the service, and waits for it to become stable. Configure GitHub Actions with:
+
+- **Repository secret** `AWS_ROLE_ARN`: ARN of an AWS IAM role trusted for GitHub OIDC from `repo:chandu-59/mediconnect:ref:refs/heads/main`.
+- **Repository variables** `AWS_REGION=ap-south-1`, `ECR_REPOSITORY=mediconnect-django-api`, `ECS_CLUSTER=mediconnect-cluster`, `ECS_SERVICE=mediconnect-django-task-service-eqbcyqaj` (confirm this exact service name in ECS), and `ECS_CONTAINER_NAME=django-api`.
+
+Configure the IAM role's OIDC trust policy to require audience `sts.amazonaws.com` and the exact `sub` above. Grant only ECR push permissions for this repository, ECS describe/register/update permissions for the deployment, and `iam:PassRole` for the task's existing execution and task roles. No AWS access keys should be stored in GitHub. ECS task secrets and runtime environment are inherited from the current task definition; the workflow only changes its container image.
+
+At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLayerAvailability`, `ecr:CompleteLayerUpload`, `ecr:InitiateLayerUpload`, `ecr:PutImage`, and `ecr:UploadLayerPart` on the target repository; `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, and `ecs:UpdateService`; and `iam:PassRole` limited to the task's execution and task roles with `iam:PassedToService=ecs-tasks.amazonaws.com`.
+
 ## 5. Configure and deploy ECS
 
 1. Create an ECS cluster using Fargate.
@@ -77,7 +88,6 @@ For ongoing deployments, use unique image tags (for example, the Git commit SHA)
 
    ```text
    DJANGO_ENV=production
-   DEBUG=False
    SECRET_KEY=<from Secrets Manager>
    ALLOWED_HOSTS=api.example.com
    CORS_ALLOWED_ORIGINS=https://app.example.com
@@ -87,11 +97,13 @@ For ongoing deployments, use unique image tags (for example, the Git commit SHA)
    DB_PASSWORD=<from Secrets Manager>
    DB_HOST=<RDS endpoint>
    DB_PORT=5432
+   DB_SSLMODE=require
+   DB_CONN_MAX_AGE=60
    AWS_STORAGE_BUCKET_NAME=<private voice bucket>
    AWS_S3_REGION_NAME=ap-south-1
    ```
 
-   Add any other values required by the PostgreSQL/S3 settings added in Step 1. Never expose secrets as `VITE_*` variables.
+   Django keeps `DEBUG=False`. The ECS task role must grant access only to the private voice bucket/prefix; do not set AWS access keys in the task environment. Add any other values required by the PostgreSQL/S3 settings added in Step 1. Never expose secrets as `VITE_*` variables.
 4. Create an ALB target group for HTTP port 8000, with `/health/` as the health check. Create an HTTPS listener using the API certificate and forward to this target group.
 5. Create the ECS service in the two private subnets, attach the ALB target group, and initially run one task for validation. For production availability, use at least two tasks across separate Availability Zones.
 6. Run migrations as a **one-off ECS task** using the same image and environment, with command override:

@@ -1,0 +1,10 @@
+.env
+.env.*
+venv/
+.venv/
+db.sqlite3
+voice_notes/
+staticfiles/
+__pycache__/
+*.py[cod]
+.git/
