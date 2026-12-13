@@ -67,12 +67,12 @@ For ongoing deployments, use unique image tags (for example, the Git commit SHA)
 
 ### Automatic deployment from GitHub
 
-`.github/workflows/ci.yml` runs CI on pushes and pull requests. A push to `main` deploys to ECS only after both backend and frontend CI jobs pass. The deploy job pushes an image tagged with the commit SHA, creates a new revision of the task definition currently used by the ECS service, updates the service, and waits for it to become stable. Configure GitHub Actions with:
+`.github/workflows/ci.yml` runs CI on pushes and pull requests. A push to `main` deploys to ECS only after both backend and frontend CI jobs pass. The deploy job uses the GitHub Environment named `mediconnect`, pushes an image tagged with the commit SHA, creates a new revision of the task definition currently used by the ECS service, updates the service, and waits for it to become stable. Configure the `mediconnect` environment with:
 
-- **Repository secret** `AWS_ROLE_ARN`: ARN of an AWS IAM role trusted for GitHub OIDC from `repo:chandu-59/mediconnect:ref:refs/heads/main`.
-- **Repository variables** `AWS_REGION=ap-south-1`, `ECR_REPOSITORY=mediconnect-django-api`, `ECS_CLUSTER=mediconnect-cluster`, `ECS_SERVICE=mediconnect-django-task-service-eqbcyqaj` (confirm this exact service name in ECS), and `ECS_CONTAINER_NAME=django-api`.
+- **Environment secret** `AWS_ROLE_ARN`: ARN of an AWS IAM role trusted for GitHub OIDC from `repo:chandu-59/mediconnect:environment:mediconnect`.
+- **Environment variables** `AWS_REGION=ap-south-1`, `ECR_REPOSITORY=mediconnect-django-api`, `ECS_CLUSTER=mediconnect-cluster`, `ECS_SERVICE=mediconnect-django-task-service-eqbcyqaj` (confirm this exact service name in ECS), and `ECS_CONTAINER_NAME=django-api`.
 
-Configure the IAM role's OIDC trust policy to require audience `sts.amazonaws.com` and the exact `sub` above. Grant only ECR push permissions for this repository, ECS describe/register/update permissions for the deployment, and `iam:PassRole` for the task's existing execution and task roles. No AWS access keys should be stored in GitHub. ECS task secrets and runtime environment are inherited from the current task definition; the workflow only changes its container image.
+Restrict the `mediconnect` environment's deployment branches to `main`. Configure the IAM role's OIDC trust policy to require audience `sts.amazonaws.com` and the exact environment `sub` above. Grant only ECR push permissions for this repository, ECS describe/register/update permissions for the deployment, and `iam:PassRole` for the task's existing execution and task roles. No AWS access keys should be stored in GitHub. ECS task secrets and runtime environment are inherited from the current task definition; the workflow only changes its container image.
 
 At minimum, the role needs `ecr:GetAuthorizationToken` on `*`; `ecr:BatchCheckLayerAvailability`, `ecr:CompleteLayerUpload`, `ecr:InitiateLayerUpload`, `ecr:PutImage`, and `ecr:UploadLayerPart` on the target repository; `ecs:DescribeServices`, `ecs:DescribeTaskDefinition`, `ecs:RegisterTaskDefinition`, and `ecs:UpdateService`; and `iam:PassRole` limited to the task's execution and task roles with `iam:PassedToService=ecs-tasks.amazonaws.com`.
 

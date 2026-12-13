@@ -40,6 +40,7 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    environment: mediconnect
     concurrency:
       group: mediconnect-production-deploy
       cancel-in-progress: false
