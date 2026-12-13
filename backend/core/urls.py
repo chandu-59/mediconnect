@@ -23,7 +23,8 @@ router.register(
     basename='patients-timeline'
 )
 
-urlpatterns = router.urls
+api_root_view = router.get_api_root_view()
+router.include_root_view = False
 
 urlpatterns = router.urls + [
 
