@@ -1,3 +1,5 @@
+import logging
+
 from django.utils import timezone
 from django.db.models import Prefetch
 
@@ -34,6 +36,8 @@ from .serializers import (
     PatientTimelineSerializer,
 )
 from .permissions import IsDoctor, IsPatient
+
+logger = logging.getLogger(__name__)
 
 
 # =========================
@@ -207,6 +211,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
             )
 
         if CaseSheet.objects.filter(patient=patient).exists():
+            logger.warning("Case sheet create rejected: already exists patient_id=%s", patient_id)
             return Response(
                 {"error": "Case sheet already exists for this patient"},
                 status=status.HTTP_400_BAD_REQUEST
@@ -214,6 +219,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         serializer.save(patient=patient)
+        logger.info("Case sheet created patient_id=%s", patient_id)
 
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
@@ -274,6 +280,7 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
         try:
             cs = CaseSheet.objects.get(patient=patient)
         except CaseSheet.DoesNotExist:
+            logger.warning("Chief complaint create rejected: no case sheet patient_id=%s", patient_id)
             return Response(
                 {"error": "Case sheet not found for this patient"},
                 status=status.HTTP_404_NOT_FOUND
