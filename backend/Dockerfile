@@ -25,9 +25,12 @@ COPY --from=frontend-build /frontend/dist/ ./frontend_dist/
 
 RUN DJANGO_ENV=development python manage.py collectstatic --noinput
 
+RUN sed -i 's/\r$//' docker-entrypoint.sh && chmod +x docker-entrypoint.sh
+
 RUN addgroup --system app && adduser --system --ingroup app app
 USER app
 
 EXPOSE 8000
 
+ENTRYPOINT ["./docker-entrypoint.sh"]
 CMD ["gunicorn", "mediconnect.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-", "--error-logfile", "-"]
