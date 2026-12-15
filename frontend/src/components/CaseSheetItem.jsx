@@ -71,7 +71,8 @@ export default function CaseSheetItem({ caseSheet }) {
                     marginTop: 4
                   }}
                 >
-                  {item.visit_summary || "No summary"}
+                  {item.visit_summary ||
+                    (item.note_mode === "scribble" ? "Handwritten scribble" : "No summary")}
                 </div>
               </div>
             ))
@@ -96,6 +97,21 @@ export default function CaseSheetItem({ caseSheet }) {
           <DetailRow label="Visit Summary">
             {selectedComplaint.visit_summary || "—"}
           </DetailRow>
+
+          {selectedComplaint.scribble && (
+            <DetailRow label="Scribble">
+              <img
+                src={selectedComplaint.scribble}
+                alt="Handwritten visit notes"
+                style={{
+                  maxWidth: "100%",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: 6,
+                  background: "#fff"
+                }}
+              />
+            </DetailRow>
+          )}
 
           <DetailRow label="Prescriptions">
             {selectedComplaint.prescriptions?.length > 0 ? (
