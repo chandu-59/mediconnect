@@ -308,6 +308,22 @@ class CaseSheetSerializer(serializers.ModelSerializer):
         fields = "__all__"
         read_only_fields = ["visit_date", "patient"]
 
+    def validate_scribble(self, file):
+        if file and getattr(file, "content_type", None) != "image/png":
+            raise serializers.ValidationError("Scribble must be a PNG image.")
+        return file
+
+    def validate(self, attrs):
+        mode = attrs.get("note_mode", getattr(self.instance, "note_mode", "typed"))
+        notes = attrs.get("clinical_notes", getattr(self.instance, "clinical_notes", ""))
+        scribble = attrs.get("scribble", getattr(self.instance, "scribble", None))
+
+        if mode == "scribble" and not scribble:
+            raise serializers.ValidationError({"scribble": "A scribble image is required in scribble mode."})
+        if mode == "typed" and not (notes or "").strip():
+            raise serializers.ValidationError({"clinical_notes": "Clinical notes are required in free-style mode."})
+        return attrs
+
 
 # =========================
 # Follow Up

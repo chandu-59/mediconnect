@@ -225,7 +225,7 @@ export const Api = {
 createCaseSheet(data, patientId) {
   return http(`${API_BASE}/patients/${patientId}/casesheets/`, {
     method: "POST",
-    body: JSON.stringify(data),
+    body: data instanceof FormData ? data : JSON.stringify(data),
   });
 },
 
