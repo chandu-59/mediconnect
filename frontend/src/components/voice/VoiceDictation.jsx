@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createLogger } from "../../utils/logger";
+
+const log = createLogger("VoiceDictation");
 
 export default function VoiceDictation({
   onFinalText,
@@ -113,7 +116,7 @@ export default function VoiceDictation({
       mediaRecorderRef.current = recorder;
       recorder.start();
     } catch (error) {
-      console.error("Audio capture start failed", error);
+      log.error("Audio capture start failed", error);
     }
   };
 

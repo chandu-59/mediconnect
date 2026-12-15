@@ -188,6 +188,15 @@ LOGGING = {
         'level': LOG_LEVEL,
     },
     'loggers': {
+        'core': {
+            'level': LOG_LEVEL,
+        },
+        'patients': {
+            'level': LOG_LEVEL,
+        },
+        'mediconnect.api': {
+            'level': LOG_LEVEL,
+        },
         'django': {
             'handlers': ['console'],
             'level': 'INFO',

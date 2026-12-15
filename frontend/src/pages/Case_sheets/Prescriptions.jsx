@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import Layout from "../../components/Layout";
 import { Api } from "../../api/api";
 import "../../styles/PrescriptionsPage.css";
+import { createLogger } from "../../utils/logger";
+
+const log = createLogger("Prescriptions");
 
 export default function Prescriptions() {
   const [patients, setPatients] = useState([]);
@@ -23,7 +26,7 @@ export default function Prescriptions() {
         const data = await Api.listPatients();
         setPatients(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error("Failed to load patients", err);
+        log.error("Failed to load patients", err);
         setError("Unable to load patients. Please refresh the page.");
       } finally {
         setLoadingPatients(false);
@@ -67,7 +70,7 @@ export default function Prescriptions() {
       const data = await Api.getPrescriptionHistory(patientId);
       setPrescriptions(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error("Failed to load prescriptions", err);
+      log.error("Failed to load prescriptions", err);
       setPrescriptions([]);
       setError(
         err?.data?.error ||

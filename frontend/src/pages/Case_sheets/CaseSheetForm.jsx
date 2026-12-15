@@ -3,6 +3,9 @@ import { Api } from "../../api/api"
 import Layout from "../../components/Layout"
 import ScribblePad from "../../components/ScribblePad"
 import VoiceDictation from "../../components/voice/VoiceDictation"
+import { createLogger } from "../../utils/logger"
+
+const log = createLogger("CaseSheetForm")
 
 const INITIAL_FORM = (patientId) => ({
   patient_id: patientId ?? "",
@@ -73,7 +76,7 @@ export default function CaseSheetForm({ patientId, onSaved }) {
       setHasScribble(false)
       setScribbleKey((k) => k + 1)
     } catch (err) {
-      console.error("Failed to save case sheet", err)
+      log.error("Failed to save case sheet", err)
       setError(
     err?.data?.error ||
     err?.data?.detail ||

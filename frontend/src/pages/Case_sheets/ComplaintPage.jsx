@@ -5,6 +5,9 @@ import ScribblePad from "../../components/ScribblePad";
 import VoiceDictation from "../../components/voice/VoiceDictation";
 import { Api } from "../../api/api";
 import "../../styles/ComplaintPage.css";
+import { createLogger } from "../../utils/logger";
+
+const log = createLogger("ComplaintPage");
 
 const NOTE_MODES = [
   { value: "typed", label: "Free-style typing" },
@@ -92,7 +95,7 @@ export default function ComplaintPage() {
         setAppointments(approved);
         setOpenDropdown(false);
       } catch (err) {
-        console.error("Failed to fetch appointments", err);
+        log.error("Failed to fetch appointments", err);
         setError("Unable to load appointments. Please refresh the page.");
       } finally {
         setLoadingAppts(false);
@@ -159,7 +162,7 @@ export default function ComplaintPage() {
       resetForm();
       setTimeout(() => setSuccess(false), 5000);
     } catch (err) {
-      console.error("Failed to save complaint", err);
+      log.error("Failed to save complaint", err);
       setError(
         err?.data?.error ||
           err?.data?.detail ||

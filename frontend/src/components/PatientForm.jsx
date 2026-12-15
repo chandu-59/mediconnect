@@ -1,6 +1,9 @@
 import React, { useState } from 'react'
 import { Api } from '../api/api'
 import Layout from './Layout'
+import { createLogger } from '../utils/logger'
+
+const log = createLogger('PatientForm')
 
 const INITIAL_FORM = {
   first_name: '',
@@ -59,7 +62,7 @@ export default function PatientForm({ onCreated }) {
       onCreated?.(created)
       setForm(INITIAL_FORM)
     } catch (err) {
-      console.error(err)
+      log.error("Failed to save patient", err)
       setError(
         err?.response?.data?.message ||
         'Failed to create patient. Please try again.'

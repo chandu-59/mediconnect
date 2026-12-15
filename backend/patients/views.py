@@ -49,8 +49,11 @@ class LoginView(generics.GenericAPIView):
 
     def post(self, request):
         serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        if not serializer.is_valid():
+            logger.warning("Login rejected reason=%s", serializer.errors)
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
         user = serializer.validated_data["user"]
+        logger.info("Login succeeded user_id=%s role=%s", user.id, user.role)
         refresh = RefreshToken.for_user(user)
         return Response(
             {
@@ -70,4 +73,14 @@ class PatientListView(generics.ListCreateAPIView):
     queryset = User.objects.filter(role='patient')
     serializer_class = UserSerializer
     permission_classes = [IsAuthenticated, IsDoctor]
+
+    def list(self, request, *args, **kwargs):
+        response = super().list(request, *args, **kwargs)
+        logger.info("Patient list viewed user_id=%s count=%s", request.user.id, len(response.data))
+        return response
+
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        logger.info("Patient created id=%s by user_id=%s", response.data.get("id"), request.user.id)
+        return response
     

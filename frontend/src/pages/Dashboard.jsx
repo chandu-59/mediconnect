@@ -4,7 +4,10 @@ import AppointmentForm from "../components/AppointmentForm";
 import { useAuth } from "../contexts/AuthContext";
 import Layout from "../components/Layout";
 import ModalCard from "../components/ModalCard";
+import { createLogger } from "../utils/logger";
 import "../styles/Dashboard.css";
+
+const log = createLogger("Dashboard");
 
 /* ==============================
    Small, stable components
@@ -187,7 +190,7 @@ export default function Dashboard() {
       setAppts(sorted);
       calculateStats(sorted);
     } catch (e) {
-      console.error(e);
+      log.error("Failed to load appointments", e);
       setError("Failed to load appointments.");
     } finally {
       setLoading(false);
@@ -352,7 +355,7 @@ const handleContact = useCallback(
 
       window.open(url, "_blank", "noopener,noreferrer");
     } catch (e) {
-      console.error(e);
+      log.error("Failed to open WhatsApp reminder", e);
       alert("Could not open WhatsApp.");
     }
   },

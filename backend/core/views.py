@@ -40,11 +40,39 @@ from .permissions import IsDoctor, IsPatient
 logger = logging.getLogger(__name__)
 
 
+class AuditLogMixin:
+    """Logs successful writes. Rejected requests are logged by api_exception_handler."""
+
+    def create(self, request, *args, **kwargs):
+        response = super().create(request, *args, **kwargs)
+        logger.info(
+            "%s created id=%s user_id=%s",
+            self.__class__.__name__, response.data.get("id"), getattr(request.user, "id", None),
+        )
+        return response
+
+    def update(self, request, *args, **kwargs):
+        response = super().update(request, *args, **kwargs)
+        logger.info(
+            "%s updated id=%s user_id=%s",
+            self.__class__.__name__, kwargs.get("pk"), getattr(request.user, "id", None),
+        )
+        return response
+
+    def destroy(self, request, *args, **kwargs):
+        response = super().destroy(request, *args, **kwargs)
+        logger.info(
+            "%s deleted id=%s user_id=%s",
+            self.__class__.__name__, kwargs.get("pk"), getattr(request.user, "id", None),
+        )
+        return response
+
+
 # =========================
 # Doctor
 # =========================
 
-class DoctorViewSet(viewsets.ModelViewSet):
+class DoctorViewSet(AuditLogMixin, viewsets.ModelViewSet):
     queryset = Doctor.objects.filter(is_active=True)
     serializer_class = DoctorSerializer
     filter_backends = [filters.SearchFilter]
@@ -62,7 +90,7 @@ class DoctorViewSet(viewsets.ModelViewSet):
 # Availability
 # =========================
 
-class AvailabilityViewSet(viewsets.ModelViewSet):
+class AvailabilityViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = AvailabilitySerializer
     permission_classes = [IsAuthenticated]
 
@@ -84,7 +112,7 @@ class AvailabilityViewSet(viewsets.ModelViewSet):
         raise PermissionDenied("Only logged-in doctors can manage availability.")
 
 
-class DayAvailabilityOverrideViewSet(viewsets.ModelViewSet):
+class DayAvailabilityOverrideViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = DayAvailabilityOverrideSerializer
     permission_classes = [IsAuthenticated]
 
@@ -110,7 +138,7 @@ class DayAvailabilityOverrideViewSet(viewsets.ModelViewSet):
 # Appointment
 # =========================
 
-class AppointmentViewSet(viewsets.ModelViewSet):
+class AppointmentViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = AppointmentSerializer
     permission_classes = [IsAuthenticated]
 
@@ -159,7 +187,7 @@ class AppointmentViewSet(viewsets.ModelViewSet):
 # Case Sheet
 # =========================
 
-class CaseSheetViewSet(viewsets.ModelViewSet):
+class CaseSheetViewSet(AuditLogMixin, viewsets.ModelViewSet):
     """
     Handles:
     - List case sheets for a patient
@@ -229,6 +257,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
         CaseSheet → Complaints → Prescriptions → FollowUps
         """
         case_sheet = self.get_object()
+        logger.info("Case sheet viewed id=%s user_id=%s", case_sheet.id, getattr(request.user, "id", None))
         serializer = CaseSheetDetailSerializer(case_sheet)
         return Response(serializer.data)
 
@@ -237,7 +266,7 @@ class CaseSheetViewSet(viewsets.ModelViewSet):
 # Chief Complaint
 # =========================
 
-class ChiefComplaintViewSet(viewsets.ModelViewSet):
+class ChiefComplaintViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = ChiefComplaintSerializer
     parser_classes = [MultiPartParser, FormParser, JSONParser]
     permission_classes = [IsAuthenticated]
@@ -310,6 +339,12 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
         serializer = self.get_serializer(data=complaint_data)
         serializer.is_valid(raise_exception=True)
         serializer.save(case_sheet=cs, complaint=reason)
+        complaint = serializer.instance
+        logger.info(
+            "Chief complaint created id=%s patient_id=%s case_sheet_id=%s note_mode=%s voice_note=%s scribble=%s",
+            complaint.id, patient_id, cs.id, complaint.note_mode,
+            bool(complaint.voice_note), bool(complaint.scribble),
+        )
 
             
 
@@ -322,7 +357,7 @@ class ChiefComplaintViewSet(viewsets.ModelViewSet):
 # Prescription
 # =========================
 
-class PrescriptionViewSet(viewsets.ModelViewSet):
+class PrescriptionViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = PrescriptionSerializer
     permission_classes = [IsAuthenticated, IsDoctor]
 
@@ -341,7 +376,7 @@ class PrescriptionViewSet(viewsets.ModelViewSet):
 # Follow-Up
 # =========================
 
-class FollowUpViewSet(viewsets.ModelViewSet):
+class FollowUpViewSet(AuditLogMixin, viewsets.ModelViewSet):
     serializer_class = FollowUpSerializer
     permission_classes = [IsAuthenticated]
 
@@ -379,6 +414,7 @@ class PatientTimelineViewSet(viewsets.ReadOnlyModelViewSet):
         patient_id = self.kwargs.get("patient_id")
         user = self.request.user
         if getattr(user, "role", None) == "patient" and str(user.id) != str(patient_id):
+            logger.warning("Timeline access denied patient_id=%s user_id=%s", patient_id, user.id)
             return Patient.objects.none()
         return Patient.objects.filter(
             role="patient",
@@ -395,6 +431,12 @@ class PatientTimelineViewSet(viewsets.ReadOnlyModelViewSet):
             )
         )
 
+    def retrieve(self, request, *args, **kwargs):
+        response = super().retrieve(request, *args, **kwargs)
+        logger.info("Timeline viewed patient_id=%s user_id=%s", self.kwargs.get("patient_id"), request.user.id)
+        return response
+
+
 class AllPatientsTimelineViewSet(viewsets.ReadOnlyModelViewSet):
     """
     Timeline API:
@@ -405,6 +447,10 @@ class AllPatientsTimelineViewSet(viewsets.ReadOnlyModelViewSet):
     queryset = Patient.objects.filter(role = "patient" ).prefetch_related(
     'case_sheets'
 )
+
+    def list(self, request, *args, **kwargs):
+        logger.info("All patients timeline viewed user_id=%s", request.user.id)
+        return super().list(request, *args, **kwargs)
     
 
 # =========================
@@ -419,6 +465,7 @@ class PrescriptionHistoryViewSet(viewsets.ReadOnlyModelViewSet):
         patient_id = self.kwargs.get("patient_id")
         user = self.request.user
         if getattr(user, "role", None) == "patient" and str(user.id) != str(patient_id):
+            logger.warning("Prescription history access denied patient_id=%s user_id=%s", patient_id, user.id)
             return Prescription.objects.none()
 
         return Prescription.objects.filter(

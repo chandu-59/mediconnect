@@ -1,8 +1,14 @@
+import { createLogger } from "../utils/logger";
+
 const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:8000";
+const log = createLogger("api");
 
 async function http(url, options = {}) {
   const token = localStorage.getItem("token") || localStorage.getItem("access");
   const isFormData = options.body instanceof FormData;
+  const method = options.method || "GET";
+  const path = url.replace(API_BASE, "");
+  const startedAt = performance.now();
 
   const headers = { ...(options.headers || {}) };
 
@@ -20,7 +26,15 @@ async function http(url, options = {}) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(url, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(url, { ...options, headers });
+  } catch (networkError) {
+    log.error(`${method} ${path} network failure`, networkError);
+    throw networkError;
+  }
+
+  log.debug(`${method} ${path} -> ${res.status} (${Math.round(performance.now() - startedAt)}ms)`);
 
   let data = null;
 
@@ -46,6 +60,7 @@ async function http(url, options = {}) {
             localStorage.setItem("access", refreshData.access);
             if (refreshData.refresh) localStorage.setItem("refresh", refreshData.refresh);
             headers["Authorization"] = `Bearer ${refreshData.access}`;
+            log.info(`Access token refreshed, retrying ${method} ${path}`);
             const retry = await fetch(url, { ...options, headers });
             let retryData = null;
             try {
@@ -54,12 +69,16 @@ async function http(url, options = {}) {
               retryData = null;
             }
             if (retry.ok) return retryData;
+          } else {
+            log.warn(`Token refresh rejected status=${refreshResponse.status}`);
           }
-        } catch {
-          // Fall through to the original authentication error.
+        } catch (refreshError) {
+          log.warn("Token refresh failed", refreshError);
         }
       }
     }
+
+    log.warn(`${method} ${path} failed status=${res.status}`);
 
     const error = new Error(
       data?.error ||
