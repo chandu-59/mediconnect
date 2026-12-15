@@ -35,6 +35,15 @@ def scribble_upload_path(instance, filename):
     )
 
 
+def complaint_scribble_upload_path(instance, filename):
+    patient_id = instance.case_sheet.patient.id
+    return os.path.join(
+        "scribbles",
+        str(patient_id),
+        f"complaint_scribble_{uuid.uuid4().hex[:8]}.png",
+    )
+
+
 # -------------------------
 # Doctor
 # -------------------------
@@ -235,6 +244,16 @@ class ChiefComplaint(models.Model):
     blank=True,
     null=True
 )
+    note_mode = models.CharField(
+        max_length=10,
+        choices=[("typed", "Free-style typing"), ("scribble", "Scribble")],
+        default="typed",
+    )
+    scribble = models.FileField(
+        upload_to=complaint_scribble_upload_path,
+        blank=True,
+        null=True,
+    )
 
 
     def __str__(self):

@@ -18,6 +18,7 @@ from patients.models import User as Patient
 
 
 MAX_VOICE_NOTE_SIZE = 10 * 1024 * 1024
+MAX_SCRIBBLE_SIZE = 5 * 1024 * 1024
 VOICE_NOTE_FORMATS = {
     ".webm": ({"audio/webm"}, b"\x1a\x45\xdf\xa3"),
     ".ogg": ({"audio/ogg", "application/ogg"}, b"OggS"),
@@ -264,10 +265,27 @@ class ChiefComplaintSerializer(serializers.ModelSerializer):
             "visit_summary",
             "visit_at",
             "voice_note",
+            "note_mode",
+            "scribble",
             "prescriptions",
         ]
 
         read_only_fields = ["visit_at", "case_sheet", "complaint"]
+
+    def validate_scribble(self, file):
+        if file.size > MAX_SCRIBBLE_SIZE:
+            raise serializers.ValidationError("Scribbles must be 5 MB or smaller.")
+        if getattr(file, "content_type", None) != "image/png":
+            raise serializers.ValidationError("Scribble must be a PNG image.")
+        return file
+
+    def validate(self, attrs):
+        mode = attrs.get("note_mode", getattr(self.instance, "note_mode", "typed"))
+        scribble = attrs.get("scribble", getattr(self.instance, "scribble", None))
+
+        if mode == "scribble" and not scribble:
+            raise serializers.ValidationError({"scribble": "A scribble image is required in scribble mode."})
+        return attrs
 
     def validate_voice_note(self, value):
         if value.size > MAX_VOICE_NOTE_SIZE:

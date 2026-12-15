@@ -9,7 +9,12 @@ from pathlib import Path
 
 from patients.models import User
 from .models import Appointment, CaseSheet, ChiefComplaint, Doctor
-from .serializers import ChiefComplaintSerializer, CaseSheetSerializer, MAX_VOICE_NOTE_SIZE
+from .serializers import (
+    ChiefComplaintSerializer,
+    CaseSheetSerializer,
+    MAX_SCRIBBLE_SIZE,
+    MAX_VOICE_NOTE_SIZE,
+)
 
 
 class PublicRouteTests(SimpleTestCase):
@@ -187,6 +192,42 @@ class CaseSheetNoteModeTests(TestCase):
 
     def test_scribble_mode_accepts_png(self):
         serializer = CaseSheetSerializer(data={
+            "note_mode": "scribble",
+            "scribble": SimpleUploadedFile("n.png", b"\x89PNG", content_type="image/png"),
+        })
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
+
+
+class ChiefComplaintScribbleTests(TestCase):
+    def test_scribble_mode_requires_scribble(self):
+        serializer = ChiefComplaintSerializer(data={"note_mode": "scribble"})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("scribble", serializer.errors)
+
+    def test_scribble_must_be_png(self):
+        serializer = ChiefComplaintSerializer(data={
+            "note_mode": "scribble",
+            "scribble": SimpleUploadedFile("n.jpg", b"x", content_type="image/jpeg"),
+        })
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("scribble", serializer.errors)
+
+    def test_scribble_over_size_limit_is_rejected(self):
+        oversized = SimpleUploadedFile(
+            "n.png",
+            b"\x89PNG" + b"0" * MAX_SCRIBBLE_SIZE,
+            content_type="image/png",
+        )
+        serializer = ChiefComplaintSerializer(data={"note_mode": "scribble", "scribble": oversized})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("scribble", serializer.errors)
+
+    def test_scribble_mode_accepts_png(self):
+        serializer = ChiefComplaintSerializer(data={
             "note_mode": "scribble",
             "scribble": SimpleUploadedFile("n.png", b"\x89PNG", content_type="image/png"),
         })

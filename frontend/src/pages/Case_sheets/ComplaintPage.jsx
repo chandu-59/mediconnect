@@ -1,9 +1,15 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import Layout from "../../components/Layout";
+import ScribblePad from "../../components/ScribblePad";
 import VoiceDictation from "../../components/voice/VoiceDictation";
 import { Api } from "../../api/api";
 import "../../styles/ComplaintPage.css";
+
+const NOTE_MODES = [
+  { value: "typed", label: "Free-style typing" },
+  { value: "scribble", label: "Scribble" },
+];
 
 export const INITIAL_FORM = (patientId) => ({
   patient_id: patientId ?? "",
@@ -29,6 +35,10 @@ export default function ComplaintPage() {
   const [interimText, setInterimText] = useState("");
   const [voiceNoteFile, setVoiceNoteFile] = useState(null);
   const [prescriptions, setPrescriptions] = useState([{ ...EMPTY_PRESCRIPTION }]);
+  const [noteMode, setNoteMode] = useState("typed");
+  const [hasScribble, setHasScribble] = useState(false);
+  const [scribbleKey, setScribbleKey] = useState(0);
+  const canvasRef = useRef(null);
 
   const [openDropdown, setOpenDropdown] = useState(false);
   const [selectedLabel, setSelectedLabel] = useState("");
@@ -55,6 +65,12 @@ export default function ComplaintPage() {
     );
   };
 
+  const changeNoteMode = (mode) => {
+    setNoteMode(mode);
+    setHasScribble(false);
+    setScribbleKey((k) => k + 1);
+  };
+
   const resetForm = () => {
     setForm(INITIAL_FORM(patientId));
     setSelectedLabel("");
@@ -63,6 +79,7 @@ export default function ComplaintPage() {
     setInterimText("");
     setPrescriptions([{ ...EMPTY_PRESCRIPTION }]);
     setError(null);
+    changeNoteMode("typed");
   };
 
   useEffect(() => {
@@ -113,10 +130,18 @@ export default function ComplaintPage() {
     try {
       const payload = new FormData();
       payload.append("complaint", form.complaint);
-      payload.append("visit_summary", form.visit_summary);
+      payload.append("visit_summary", noteMode === "typed" ? form.visit_summary : "");
       payload.append("is_followup", form.is_followup);
       payload.append("appointment_id", form.appointment_id);
-      if (voiceNoteFile) payload.append("voice_note", voiceNoteFile);
+      payload.append("note_mode", noteMode);
+      if (noteMode === "scribble") {
+        const blob = await new Promise((resolve) =>
+          canvasRef.current.toBlob(resolve, "image/png")
+        );
+        payload.append("scribble", blob, "scribble.png");
+      } else if (voiceNoteFile) {
+        payload.append("voice_note", voiceNoteFile);
+      }
 
       const createdComplaint = await Api.createChiefComplaint(payload, form.patient_id);
 
@@ -146,8 +171,10 @@ export default function ComplaintPage() {
     }
   }
 
-  const isFormValid =
-    form.complaint && form.visit_summary.trim().length > 0 && !loadingAppts;
+  const hasSummary =
+    noteMode === "scribble" ? hasScribble : form.visit_summary.trim().length > 0;
+
+  const isFormValid = form.complaint && hasSummary && !loadingAppts;
 
   const selectedAppointment = useMemo(
     () => appointments.find((appt) => appt.id === Number(form.appointment_id)) || null,
@@ -155,9 +182,9 @@ export default function ComplaintPage() {
   );
 
   const completedRequiredCount = useMemo(() => {
-    const parts = [Boolean(form.complaint), Boolean(form.visit_summary.trim())];
+    const parts = [Boolean(form.complaint), hasSummary];
     return parts.filter(Boolean).length;
-  }, [form.complaint, form.visit_summary]);
+  }, [form.complaint, hasSummary]);
 
   const validPrescriptionCount = useMemo(
     () => prescriptions.filter((p) => p.prescription_text.trim().length > 0).length,
@@ -339,6 +366,22 @@ export default function ComplaintPage() {
               <span className="required">*</span>
             </label>
 
+            <div style={{ display: "flex", gap: 8, marginBottom: 8 }}>
+              {NOTE_MODES.map((mode) => (
+                <button
+                  key={mode.value}
+                  type="button"
+                  className={noteMode === mode.value ? "btn btn-primary" : "btn"}
+                  onClick={() => changeNoteMode(mode.value)}
+                  aria-pressed={noteMode === mode.value}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+
+            {noteMode === "typed" ? (
+              <>
             <VoiceDictation
               onFinalText={(text) =>
                 setForm((prev) => ({
@@ -366,6 +409,14 @@ export default function ComplaintPage() {
               <span className="char-count">{form.visit_summary.length} characters</span>
               {voiceNoteFile && <span className="char-count">Voice note: {voiceNoteFile.name}</span>}
             </div>
+              </>
+            ) : (
+              <ScribblePad
+                key={scribbleKey}
+                canvasRef={canvasRef}
+                onChange={setHasScribble}
+              />
+            )}
           </div>
 
           <div className="prescriptions-section">
