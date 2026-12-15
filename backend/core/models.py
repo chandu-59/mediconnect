@@ -116,7 +116,7 @@ class Appointment(models.Model):
     ]
 
     appointment_code = models.CharField(
-        max_length=12,
+        max_length=14,
         unique=True,
         editable=False
     )
