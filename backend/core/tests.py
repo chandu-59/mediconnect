@@ -9,7 +9,7 @@ from pathlib import Path
 
 from patients.models import User
 from .models import Appointment, CaseSheet, ChiefComplaint, Doctor
-from .serializers import ChiefComplaintSerializer, MAX_VOICE_NOTE_SIZE
+from .serializers import ChiefComplaintSerializer, CaseSheetSerializer, MAX_VOICE_NOTE_SIZE
 
 
 class PublicRouteTests(SimpleTestCase):
@@ -161,6 +161,37 @@ class VoiceNoteAccessTests(TestCase):
             "voice_notes/private/recording.webm",
             status_code=404,
         )
+
+
+class CaseSheetNoteModeTests(TestCase):
+    def test_scribble_mode_requires_png_scribble(self):
+        serializer = CaseSheetSerializer(data={
+            "note_mode": "scribble",
+            "scribble": SimpleUploadedFile("n.jpg", b"x", content_type="image/jpeg"),
+        })
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("scribble", serializer.errors)
+
+    def test_scribble_mode_rejects_missing_scribble(self):
+        serializer = CaseSheetSerializer(data={"note_mode": "scribble"})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("scribble", serializer.errors)
+
+    def test_typed_mode_requires_clinical_notes(self):
+        serializer = CaseSheetSerializer(data={"note_mode": "typed", "clinical_notes": "  "})
+
+        self.assertFalse(serializer.is_valid())
+        self.assertIn("clinical_notes", serializer.errors)
+
+    def test_scribble_mode_accepts_png(self):
+        serializer = CaseSheetSerializer(data={
+            "note_mode": "scribble",
+            "scribble": SimpleUploadedFile("n.png", b"\x89PNG", content_type="image/png"),
+        })
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)
 
 
 class RegistrationAndPermissionTests(TestCase):

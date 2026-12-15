@@ -26,6 +26,15 @@ def voice_note_upload_path(instance, filename):
     )
 
 
+def scribble_upload_path(instance, filename):
+    patient_id = instance.patient.id
+    return os.path.join(
+        "scribbles",
+        str(patient_id),
+        f"scribble_{uuid.uuid4().hex[:8]}.png",
+    )
+
+
 # -------------------------
 # Doctor
 # -------------------------
@@ -177,7 +186,20 @@ class CaseSheet(models.Model):
     visit_date = models.DateTimeField(auto_now_add=True)
     is_followup = models.BooleanField(default=False)
 
-    clinical_notes = models.TextField()
+    clinical_notes = models.TextField(blank=True)
+
+    note_mode = models.CharField(
+        max_length=10,
+        choices=[("typed", "Free-style typing"), ("scribble", "Scribble")],
+        default="typed",
+    )
+
+    scribble = models.FileField(
+        upload_to=scribble_upload_path,
+        blank=True,
+        null=True,
+        help_text="PNG image of handwritten/scribbled clinical notes",
+    )
 
     structured_data = models.JSONField(
         blank=True,

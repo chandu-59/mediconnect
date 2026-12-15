@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Api } from "../../api/api"
 import Layout from "../../components/Layout"
+import ScribblePad from "../../components/ScribblePad"
 import VoiceDictation from "../../components/voice/VoiceDictation"
 
 const INITIAL_FORM = (patientId) => ({
@@ -9,11 +10,20 @@ const INITIAL_FORM = (patientId) => ({
   clinical_notes: "",
 })
 
+const NOTE_MODES = [
+  { value: "typed", label: "Free-style typing" },
+  { value: "scribble", label: "Scribble" },
+]
+
 export default function CaseSheetForm({ patientId, onSaved }) {
   const [form, setForm] = useState(() => INITIAL_FORM(patientId))
+  const [noteMode, setNoteMode] = useState("typed")
+  const [hasScribble, setHasScribble] = useState(false)
+  const [scribbleKey, setScribbleKey] = useState(0)
+  const canvasRef = useRef(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
-    const [interimText, setInterimText] = useState("");
+  const [interimText, setInterimText] = useState("");
   
 
   // Keep form in sync if patientId prop changes
@@ -28,19 +38,40 @@ export default function CaseSheetForm({ patientId, onSaved }) {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
+  function changeNoteMode(mode) {
+    setNoteMode(mode)
+    setHasScribble(false)
+    setScribbleKey((k) => k + 1)
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setSaving(true)
     setError(null)
 
     try {
-      const res = await Api.createCaseSheet(form, form.patient_id)
+      let payload
+      if (noteMode === "scribble") {
+        const blob = await new Promise((resolve) =>
+          canvasRef.current.toBlob(resolve, "image/png")
+        )
+        payload = new FormData()
+        payload.append("note_mode", "scribble")
+        payload.append("is_followup", form.is_followup)
+        payload.append("scribble", blob, "scribble.png")
+      } else {
+        payload = { ...form, note_mode: "typed" }
+      }
+
+      const res = await Api.createCaseSheet(payload, form.patient_id)
       onSaved?.(res)
 
       window.alert("Case sheet saved successfully!")
 
       // Reset only on success
       setForm(INITIAL_FORM(patientId))
+      setHasScribble(false)
+      setScribbleKey((k) => k + 1)
     } catch (err) {
       console.error("Failed to save case sheet", err)
       setError(
@@ -92,6 +123,23 @@ export default function CaseSheetForm({ patientId, onSaved }) {
           Follow-up Visit
         </label>
 
+        {/* Note Mode */}
+        <div style={{ display: "flex", gap: 8 }}>
+          {NOTE_MODES.map((mode) => (
+            <button
+              key={mode.value}
+              type="button"
+              className={noteMode === mode.value ? "btn btn-primary" : "btn"}
+              onClick={() => changeNoteMode(mode.value)}
+              aria-pressed={noteMode === mode.value}
+            >
+              {mode.label}
+            </button>
+          ))}
+        </div>
+
+        {noteMode === "typed" && (
+          <>
 <VoiceDictation
               onFinalText={(text) =>
               setForm((prev) => ({
@@ -127,8 +175,18 @@ Plan / Prescription:
           onChange={(e) =>
             updateField("clinical_notes", e.target.value)
           }
-          required
+          required={noteMode === "typed"}
         />
+          </>
+        )}
+
+        {noteMode === "scribble" && (
+          <ScribblePad
+            key={scribbleKey}
+            canvasRef={canvasRef}
+            onChange={setHasScribble}
+          />
+        )}
 
         {interimText && (
   <div style={{ color: "#999", fontStyle: "italic" }}>
@@ -141,7 +199,7 @@ Plan / Prescription:
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={saving}
+          disabled={saving || (noteMode === "scribble" && !hasScribble)}
         >
           {saving ? "Saving..." : "Save Case Sheet"}
         </button>
