@@ -15,8 +15,10 @@
 ================================ */
 .header-bar {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 12px 20px;
   padding: 18px 32px;
   background: linear-gradient(
     135deg,
@@ -63,8 +65,9 @@
 ================================ */
 .nav-links {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 8px 24px;
 }
 
 .nav-links a {
@@ -149,8 +152,9 @@
   z-index: 1000;
 }
 
-/* Show menu */
-.nav-links .dropdown:hover .dropdown-menu {
+/* Show menu on hover (desktop) or after tap (touch) */
+.nav-links .dropdown:hover .dropdown-menu,
+.nav-links .dropdown.open .dropdown-menu {
   opacity: 1;
   visibility: visible;
   pointer-events: auto;
@@ -251,6 +255,52 @@
 ================================ */
 .page-content {
   padding: 24px 32px;
+}
+
+/* ================================
+   RESPONSIVE HEADER
+================================ */
+@media (max-width: 1024px) {
+  .header-bar {
+    padding: 14px 20px;
+  }
+
+  .nav-links {
+    order: 3;
+    flex-basis: 100%;
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 640px) {
+  .header-bar {
+    padding: 12px 14px;
+  }
+
+  .welcome-text {
+    font-size: 16px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1 1 auto;
+  }
+
+  .nav-links {
+    gap: 6px;
+  }
+
+  .nav-links a,
+  .dropdown-trigger {
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 14px;
+  }
+
+  .dropdown-menu {
+    min-width: min(260px, calc(100vw - 28px));
+  }
 }
 
 /* ================================
