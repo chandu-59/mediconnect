@@ -187,6 +187,12 @@ export const Api = {
   listMediKits() {
     return http(`${API_BASE}/medi-kits/`);
   },
+  provideMediKit(data) {
+    return http(`${API_BASE}/medi-kits/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
   fulfillMediKit(id, medicationDetails) {
     return http(`${API_BASE}/medi-kits/${id}/fulfill/`, {
       method: "POST",

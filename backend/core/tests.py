@@ -185,11 +185,14 @@ class MediKitTests(TestCase):
 
     def test_request_fulfillment_and_renewal(self):
         self.client.force_authenticate(self.patient)
+        self.assertEqual(self.client.post("/medi-kit/", {}, format="json").status_code, 400)
         response = self.client.post("/medi-kit/", {"doctor_id": self.doctor.pk}, format="json")
         self.assertEqual(response.status_code, 201)
         kit_id = response.data["id"]
         self.assertTrue(response.data["pending"])
-        self.assertEqual(self.client.post("/medi-kit/", {}, format="json").status_code, 400)
+        self.assertEqual(
+            self.client.post("/medi-kit/", {"doctor_id": self.doctor.pk}, format="json").status_code, 400
+        )
 
         self.client.force_authenticate(self.doctor_user)
         response = self.client.get("/medi-kits/")
@@ -210,7 +213,7 @@ class MediKitTests(TestCase):
             self.client.post("/medi-kit/", {"doctor_id": self.other_doctor.pk}, format="json").status_code,
             400,
         )
-        response = self.client.post("/medi-kit/", {}, format="json")
+        response = self.client.post("/medi-kit/", {"doctor_id": self.doctor.pk}, format="json")
         self.assertEqual(response.status_code, 201)
         self.assertTrue(response.data["pending"])
         self.assertEqual(response.data["medication_details"], "Medicine A, 2 packs")
@@ -233,7 +236,7 @@ class MediKitTests(TestCase):
         self.client.force_authenticate(self.patient)
         response = self.client.get("/medi-kit/")
         self.assertEqual([doctor["id"] for doctor in response.data["doctors"]], [self.doctor.pk])
-        self.assertIsNone(response.data["kit"])
+        self.assertEqual(response.data["kits"], [])
         self.assertEqual(
             self.client.post("/medi-kit/", {"doctor_id": self.other_doctor.pk}, format="json").status_code,
             400,
@@ -245,7 +248,7 @@ class MediKitTests(TestCase):
         url = f"/medi-kits/{kit.pk}/fulfill/"
         self.assertEqual(self.client.get("/medi-kit/").status_code, 401)
         self.client.force_authenticate(self.other_patient)
-        self.assertIsNone(self.client.get("/medi-kit/").data["kit"])
+        self.assertEqual(self.client.get("/medi-kit/").data["kits"], [])
         self.assertEqual(
             self.client.post(url, {"medication_details": "A"}, format="json").status_code, 403
         )
@@ -255,6 +258,53 @@ class MediKitTests(TestCase):
             self.client.post(url, {"medication_details": "A"}, format="json").status_code, 404
         )
         self.assertEqual(self.client.get("/medi-kit/").status_code, 403)
+
+
+    def test_doctor_can_provide_kit_to_any_patient_and_track_it(self):
+        self.client.force_authenticate(self.doctor_user)
+        response = self.client.post(
+            "/medi-kits/",
+            {"patient_id": self.other_patient.pk, "medication_details": "Medicine C"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertFalse(response.data["pending"])
+        self.assertEqual(response.data["medication_details"], "Medicine C")
+        self.assertEqual(
+            [kit["id"] for kit in self.client.get("/medi-kits/").data], [response.data["id"]]
+        )
+        self.assertEqual(
+            self.client.post(
+                "/medi-kits/", {"patient_id": self.doctor_user.pk, "medication_details": "X"}, format="json"
+            ).status_code,
+            404,
+        )
+        self.assertEqual(
+            self.client.post(
+                "/medi-kits/", {"patient_id": self.other_patient.pk, "medication_details": "  "}, format="json"
+            ).status_code,
+            400,
+        )
+
+    def test_provide_fulfils_pending_request_and_patient_can_hold_one_kit_per_doctor(self):
+        kit = MediKit.objects.create(patient=self.patient, doctor=self.doctor, requested_at=timezone.now())
+        self.client.force_authenticate(self.doctor_user)
+        response = self.client.post(
+            "/medi-kits/", {"patient_id": self.patient.pk, "medication_details": "Medicine D"}, format="json"
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["id"], kit.pk)
+        self.assertFalse(response.data["pending"])
+
+        self.client.force_authenticate(self.other_doctor_user)
+        response = self.client.post(
+            "/medi-kits/", {"patient_id": self.patient.pk, "medication_details": "Medicine E"}, format="json"
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(MediKit.objects.filter(patient=self.patient).count(), 2)
+
+        self.client.force_authenticate(self.patient)
+        self.assertEqual(len(self.client.get("/medi-kit/").data["kits"]), 2)
 
 
 class CaseSheetNoteModeTests(TestCase):

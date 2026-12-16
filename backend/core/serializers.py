@@ -35,18 +35,22 @@ class MediKitSerializer(serializers.ModelSerializer):
     class Meta:
         model = MediKit
         fields = [
-            "id", "patient", "patient_name", "patient_phone", "doctor_name", "requested_at",
+            "id", "patient", "patient_name", "patient_phone", "doctor", "doctor_name", "requested_at",
             "pending", "fulfilled_at", "medication_details",
         ]
         read_only_fields = fields
 
 
 class MediKitRequestSerializer(serializers.Serializer):
-    doctor_id = serializers.IntegerField(required=False, min_value=1)
+    doctor_id = serializers.IntegerField(min_value=1)
 
 
 class MediKitFulfillmentSerializer(serializers.Serializer):
     medication_details = serializers.CharField(max_length=10000, trim_whitespace=True)
+
+
+class MediKitProvisionSerializer(MediKitFulfillmentSerializer):
+    patient_id = serializers.IntegerField(min_value=1)
 
 
 # =========================
