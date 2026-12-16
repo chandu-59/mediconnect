@@ -31,6 +31,9 @@ urlpatterns = router.urls + [
     path('medi-kit/', PatientMediKitView.as_view(), name='patient-medi-kit'),
     path('medi-kits/', DoctorMediKitView.as_view(), name='doctor-medi-kits'),
     path('medi-kits/<int:pk>/fulfill/', FulfillMediKitView.as_view(), name='fulfill-medi-kit'),
+    path('notifications/', NotificationListView.as_view(), name='notifications'),
+    path('notifications/read-all/', NotificationReadAllView.as_view(), name='notifications-read-all'),
+    path('notifications/<int:pk>/read/', NotificationReadView.as_view(), name='notification-read'),
 
     # Patient-specific
     path(

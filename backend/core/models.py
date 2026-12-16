@@ -202,6 +202,32 @@ class MediKit(models.Model):
         ]
 
 
+class Notification(models.Model):
+    KIND_CHOICES = [
+        ("appointment_booked", "Appointment booked"),
+        ("appointment_status", "Appointment status changed"),
+        ("medikit_requested", "Medi-Kit requested"),
+        ("medikit_provided", "Medi-Kit provided"),
+    ]
+
+    recipient = models.ForeignKey(
+        "patients.User", on_delete=models.CASCADE, related_name="notifications"
+    )
+    kind = models.CharField(max_length=30, choices=KIND_CHOICES)
+    message = models.CharField(max_length=500)
+    is_read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["recipient", "is_read"]),
+        ]
+
+    def __str__(self):
+        return f"{self.kind} → {self.recipient_id}: {self.message}"
+
+
 # -------------------------
 # Case Sheet
 # -------------------------

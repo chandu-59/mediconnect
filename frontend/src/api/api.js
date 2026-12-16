@@ -200,6 +200,17 @@ export const Api = {
     });
   },
 
+  // --- Notifications ---
+  listNotifications() {
+    return http(`${API_BASE}/notifications/`);
+  },
+  markNotificationRead(id) {
+    return http(`${API_BASE}/notifications/${id}/read/`, { method: "POST" });
+  },
+  markAllNotificationsRead() {
+    return http(`${API_BASE}/notifications/read-all/`, { method: "POST" });
+  },
+
   // --- Appointments ---
   listAppts() {
     return http(`${API_BASE}/appointments/`);

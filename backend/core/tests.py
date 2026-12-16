@@ -4,11 +4,11 @@ from django.conf import settings
 from django.test import SimpleTestCase, TestCase, override_settings
 from rest_framework.test import APIClient
 from django.utils import timezone
-from datetime import timedelta
+from datetime import time, timedelta
 from pathlib import Path
 
 from patients.models import User
-from .models import Appointment, CaseSheet, ChiefComplaint, Doctor, MediKit
+from .models import Appointment, Availability, CaseSheet, ChiefComplaint, Doctor, MediKit
 from .serializers import (
     ChiefComplaintSerializer,
     CaseSheetSerializer,
@@ -305,6 +305,84 @@ class MediKitTests(TestCase):
 
         self.client.force_authenticate(self.patient)
         self.assertEqual(len(self.client.get("/medi-kit/").data["kits"]), 2)
+
+
+class NotificationTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.doctor = Doctor.objects.create(first_name="A", last_name="Doctor", phone="1")
+        self.doctor_user = User.objects.create_user(phone="100", role="doctor", doctor=self.doctor)
+        self.patient = User.objects.create_user(phone="102", role="patient", name="Patient")
+        self.other_patient = User.objects.create_user(phone="103", role="patient", name="Other")
+        for weekday in range(7):
+            Availability.objects.create(
+                doctor=self.doctor, weekday=weekday,
+                start_time=time(0, 0), end_time=time(23, 59),
+            )
+        self.slot = timezone.localtime(timezone.now() + timedelta(days=2)).replace(
+            hour=10, minute=0, second=0, microsecond=0
+        )
+
+    def _messages(self, user):
+        return list(user.notifications.values_list("kind", flat=True))
+
+    def test_patient_booking_notifies_doctor_user(self):
+        self.client.force_authenticate(self.patient)
+        response = self.client.post(
+            "/appointments/",
+            {"doctor": self.doctor.pk, "scheduled_at": self.slot.isoformat()},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(self._messages(self.doctor_user), ["appointment_booked"])
+        self.assertEqual(self._messages(self.patient), [])
+
+    def test_status_change_notifies_patient_only_when_status_actually_changes(self):
+        appointment = Appointment.objects.create(
+            patient=self.patient, doctor=self.doctor, scheduled_at=self.slot
+        )
+        self.client.force_authenticate(self.doctor_user)
+        self.client.patch(f"/appointments/{appointment.pk}/", {"status": "scheduled"}, format="json")
+        self.assertEqual(self._messages(self.patient), [])
+
+        self.client.patch(f"/appointments/{appointment.pk}/", {"status": "approved"}, format="json")
+        self.assertEqual(self._messages(self.patient), ["appointment_status"])
+        self.assertIn("approved", self.patient.notifications.get().message.lower())
+
+    def test_medikit_request_and_provision_notify_the_right_side(self):
+        Appointment.objects.create(patient=self.patient, doctor=self.doctor, scheduled_at=timezone.now())
+        self.client.force_authenticate(self.patient)
+        self.client.post("/medi-kit/", {"doctor_id": self.doctor.pk}, format="json")
+        self.assertEqual(self._messages(self.doctor_user), ["medikit_requested"])
+
+        self.client.force_authenticate(self.doctor_user)
+        self.client.post(
+            "/medi-kits/",
+            {"patient_id": self.patient.pk, "medication_details": "Medicine"},
+            format="json",
+        )
+        self.assertEqual(self._messages(self.patient), ["medikit_provided"])
+
+    def test_notifications_are_listed_and_read_per_user(self):
+        notify_patient = self.patient.notifications.create(kind="medikit_provided", message="Hi")
+        self.client.force_authenticate(self.other_patient)
+        self.assertEqual(self.client.get("/notifications/").data["unread_count"], 0)
+        self.assertEqual(
+            self.client.post(f"/notifications/{notify_patient.pk}/read/").status_code, 404
+        )
+
+        self.client.force_authenticate(self.patient)
+        response = self.client.get("/notifications/")
+        self.assertEqual(response.data["unread_count"], 1)
+        self.assertEqual(response.data["notifications"][0]["message"], "Hi")
+        self.assertEqual(
+            self.client.post(f"/notifications/{notify_patient.pk}/read/").status_code, 204
+        )
+        self.assertEqual(self.client.get("/notifications/").data["unread_count"], 0)
+
+        self.patient.notifications.create(kind="medikit_provided", message="Again")
+        self.assertEqual(self.client.post("/notifications/read-all/").status_code, 204)
+        self.assertEqual(self.client.get("/notifications/").data["unread_count"], 0)
 
 
 class CaseSheetNoteModeTests(TestCase):

@@ -6,6 +6,7 @@ import Layout from "../components/Layout";
 import ModalCard from "../components/ModalCard";
 import { createLogger } from "../utils/logger";
 import "../styles/Dashboard.css";
+import MediKitPopup from "../components/MediKitPopup";
 
 const log = createLogger("Dashboard");
 
@@ -89,6 +90,7 @@ export default function Dashboard() {
   const [saving, setSaving] = useState({});
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [rowError, setRowError] = useState({});
+  const [showMediKit, setShowMediKit] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
@@ -460,6 +462,11 @@ const handleApprove = useCallback(
               }}
             >
               <h3 style={{ margin: 0 }}>{user?.role === "patient" ? "My Appointments" : "Patient Appointments"}</h3>
+              {user?.role === "patient" && (
+                <button className="btn btn-primary" type="button" onClick={() => setShowMediKit(true)}>
+                  💊 My Medi-Kit
+                </button>
+              )}
 
               {/* Search Bar (Doctor only) */}
               {user?.role === "doctor" && (
@@ -998,6 +1005,9 @@ const handleApprove = useCallback(
           </div>
         </div>
       </div>
+      {showMediKit && user?.role === "patient" && (
+        <MediKitPopup onClose={() => setShowMediKit(false)} />
+      )}
       {selectedAppointment && user?.role === "patient" && (
         <ModalCard
           title={`Appointment ${selectedAppointment.appointment_code || `#${selectedAppointment.id}`}`}

@@ -51,3 +51,94 @@
 
 .medi-kit-error { color: #b91c1c; }
 .medi-kit-success { color: #15803d; }
+
+.medi-kit-popup {
+  display: grid;
+  gap: 12px;
+}
+
+.medi-kit-popup-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb 0%, #1e40af 100%);
+  color: white;
+}
+
+.medi-kit-popup-hero h4 {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.medi-kit-popup-hero p {
+  margin: 0;
+  opacity: 0.9;
+  font-size: 0.9rem;
+}
+
+.medi-kit-popup-icon {
+  font-size: 2rem;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+
+.medi-kit-popup-muted,
+.medi-kit-popup-empty {
+  color: #475569;
+  margin: 0;
+}
+
+.medi-kit-tile {
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #2563eb;
+  border-radius: 10px;
+  padding: 12px 14px;
+  transition: box-shadow 0.2s ease;
+}
+
+.medi-kit-tile:hover {
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.12);
+}
+
+.medi-kit-tile-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.medi-kit-tile .medi-kit-details {
+  margin: 8px 0 0;
+  color: #1e293b;
+}
+
+.medi-kit-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.medi-kit-badge-provided {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.medi-kit-badge-pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.medi-kit-popup-footer {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.medi-kit-popup-footer .btn-primary {
+  text-decoration: none;
+}

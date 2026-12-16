@@ -25,6 +25,7 @@ from .models import (
     Prescription,
     FollowUp,
     MediKit,
+    Notification,
 )
 
 from .serializers import (
@@ -42,10 +43,14 @@ from .serializers import (
     MediKitRequestSerializer,
     MediKitFulfillmentSerializer,
     MediKitProvisionSerializer,
+    NotificationSerializer,
 )
+from .notifications import describe_time, display_name, notify, notify_doctor
 from .permissions import IsDoctor, IsPatient
 
 logger = logging.getLogger(__name__)
+
+NOTIFICATION_LIMIT = 50
 
 
 class PatientMediKitView(APIView):
@@ -96,6 +101,10 @@ class PatientMediKitView(APIView):
                     patient=patient, doctor_id=doctor_id, requested_at=timezone.now()
                 )
         logger.info("Medi-Kit requested kit_id=%s patient_id=%s", kit.pk, request.user.pk)
+        notify_doctor(
+            kit.doctor_id, "medikit_requested",
+            f"{display_name(patient)} requested a Medi-Kit.",
+        )
         return Response(MediKitSerializer(kit).data, status=status.HTTP_201_CREATED)
 
 
@@ -129,6 +138,7 @@ class DoctorMediKitView(APIView):
             "Medi-Kit provided kit_id=%s patient_id=%s doctor_user_id=%s",
             kit.pk, patient.pk, request.user.pk,
         )
+        notify(patient, "medikit_provided", f"{kit.doctor} provided you a Medi-Kit.")
         return Response(
             MediKitSerializer(kit).data,
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
@@ -156,7 +166,39 @@ class FulfillMediKitView(APIView):
             kit.pending = False
             kit.save(update_fields=["medication_details", "fulfilled_at", "pending"])
         logger.info("Medi-Kit fulfilled kit_id=%s doctor_user_id=%s", kit.pk, request.user.pk)
+        notify(kit.patient, "medikit_provided", f"{kit.doctor} provided you a Medi-Kit.")
         return Response(MediKitSerializer(kit).data)
+
+
+class NotificationListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        notifications = Notification.objects.filter(recipient=request.user)[:NOTIFICATION_LIMIT]
+        unread_count = Notification.objects.filter(recipient=request.user, is_read=False).count()
+        return Response({
+            "notifications": NotificationSerializer(notifications, many=True).data,
+            "unread_count": unread_count,
+        })
+
+
+class NotificationReadView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, pk):
+        notification = get_object_or_404(Notification, pk=pk, recipient=request.user)
+        if not notification.is_read:
+            notification.is_read = True
+            notification.save(update_fields=["is_read"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class NotificationReadAllView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        Notification.objects.filter(recipient=request.user, is_read=False).update(is_read=True)
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AuditLogMixin:
@@ -293,7 +335,11 @@ class AppointmentViewSet(AuditLogMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         user = self.request.user
         if getattr(user, "role", None) == "patient":
-            serializer.save(patient=user)
+            appointment = serializer.save(patient=user)
+            notify_doctor(
+                appointment.doctor_id, "appointment_booked",
+                f"{display_name(user)} booked an appointment for {describe_time(appointment.scheduled_at)}.",
+            )
             return
         if getattr(user, "role", None) == "doctor":
             patient_id = self.request.data.get("patient")
@@ -301,6 +347,16 @@ class AppointmentViewSet(AuditLogMixin, viewsets.ModelViewSet):
                 serializer.save(doctor_id=user.doctor_id)
                 return
         serializer.save()
+
+    def perform_update(self, serializer):
+        old_status = serializer.instance.status
+        appointment = serializer.save()
+        if appointment.status != old_status and appointment.patient_id:
+            notify(
+                appointment.patient, "appointment_status",
+                f"Your appointment with {appointment.doctor} on {describe_time(appointment.scheduled_at)} "
+                f"is now {appointment.get_status_display().lower()}.",
+            )
 
 # =========================
 # Case Sheet
