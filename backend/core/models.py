@@ -183,16 +183,23 @@ class Appointment(models.Model):
 
 
 class MediKit(models.Model):
-    patient = models.OneToOneField(
-        "patients.User", on_delete=models.CASCADE, related_name="medi_kit"
+    patient = models.ForeignKey(
+        "patients.User", on_delete=models.CASCADE, related_name="medi_kits"
     )
     doctor = models.ForeignKey(
         Doctor, on_delete=models.PROTECT, related_name="medi_kits"
     )
-    requested_at = models.DateTimeField()
+    requested_at = models.DateTimeField(null=True, blank=True)
     pending = models.BooleanField(default=True)
     fulfilled_at = models.DateTimeField(null=True, blank=True)
     medication_details = models.TextField(blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["patient", "doctor"], name="unique_medi_kit_per_patient_doctor"
+            ),
+        ]
 
 
 # -------------------------
