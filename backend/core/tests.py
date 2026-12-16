@@ -226,11 +226,11 @@ class MediKitTests(TestCase):
 
     def test_eligible_doctors_are_based_on_own_non_cancelled_appointments(self):
         Appointment.objects.create(
-            patient=self.patient, doctor=self.other_doctor,
+            appointment_code="TESTCODE000001", patient=self.patient, doctor=self.other_doctor,
             scheduled_at=timezone.now(), status="cancelled",
         )
         Appointment.objects.create(
-            patient=self.other_patient, doctor=self.doctor,
+            appointment_code="TESTCODE000002", patient=self.other_patient, doctor=self.doctor,
             scheduled_at=timezone.now(), status="cancelled",
         )
         self.client.force_authenticate(self.patient)
