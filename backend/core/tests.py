@@ -168,6 +168,20 @@ class VoiceNoteAccessTests(TestCase):
         )
 
 
+class AppointmentCodeTests(TestCase):
+    def test_generated_code_skips_collisions(self):
+        from unittest.mock import patch
+
+        doctor = Doctor.objects.create(first_name="A", last_name="Doctor", phone="9000000001")
+        patient = User.objects.create_user(phone="9000000002", password="x", name="P", role="patient")
+        Appointment.objects.create(
+            appointment_code="COLLIDE00000001", patient=patient, doctor=doctor, scheduled_at=timezone.now(),
+        )
+        with patch.object(Appointment, "_generate_code", side_effect=["COLLIDE00000001", "COLLIDE00000002"]):
+            appointment = Appointment.objects.create(patient=patient, doctor=doctor, scheduled_at=timezone.now())
+        self.assertEqual(appointment.appointment_code, "COLLIDE00000002")
+
+
 class MediKitTests(TestCase):
     def setUp(self):
         self.client = APIClient()
