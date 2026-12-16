@@ -8,7 +8,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from patients.models import User
-from .models import Appointment, CaseSheet, ChiefComplaint, Doctor
+from .models import Appointment, CaseSheet, ChiefComplaint, Doctor, MediKit
 from .serializers import (
     ChiefComplaintSerializer,
     CaseSheetSerializer,
@@ -37,7 +37,7 @@ class PublicRouteTests(SimpleTestCase):
             }
 
             with override_settings(TEMPLATES=templates):
-                for path in ('/', '/doctors', '/dashboard', '/patients/1/complaint'):
+                for path in ('/', '/doctors', '/dashboard', '/patients/1/complaint', '/my-medi-kit'):
                     with self.subTest(path=path):
                         response = self.client.get(path)
                         self.assertEqual(response.status_code, 200)
@@ -166,6 +166,95 @@ class VoiceNoteAccessTests(TestCase):
             "voice_notes/private/recording.webm",
             status_code=404,
         )
+
+
+class MediKitTests(TestCase):
+    def setUp(self):
+        self.client = APIClient()
+        self.doctor = Doctor.objects.create(first_name="A", last_name="Doctor", phone="1")
+        self.other_doctor = Doctor.objects.create(first_name="B", last_name="Doctor", phone="2")
+        self.doctor_user = User.objects.create_user(phone="100", role="doctor", doctor=self.doctor)
+        self.other_doctor_user = User.objects.create_user(
+            phone="101", role="doctor", doctor=self.other_doctor
+        )
+        self.patient = User.objects.create_user(phone="102", role="patient", name="Patient")
+        self.other_patient = User.objects.create_user(phone="103", role="patient")
+        Appointment.objects.create(
+            patient=self.patient, doctor=self.doctor, scheduled_at=timezone.now(), status="done"
+        )
+
+    def test_request_fulfillment_and_renewal(self):
+        self.client.force_authenticate(self.patient)
+        response = self.client.post("/medi-kit/", {"doctor_id": self.doctor.pk}, format="json")
+        self.assertEqual(response.status_code, 201)
+        kit_id = response.data["id"]
+        self.assertTrue(response.data["pending"])
+        self.assertEqual(self.client.post("/medi-kit/", {}, format="json").status_code, 400)
+
+        self.client.force_authenticate(self.doctor_user)
+        response = self.client.get("/medi-kits/")
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["patient_name"], "Patient")
+        url = f"/medi-kits/{kit_id}/fulfill/"
+        self.assertEqual(
+            self.client.post(url, {"medication_details": "  "}, format="json").status_code, 400
+        )
+        response = self.client.post(url, {"medication_details": "Medicine A, 2 packs"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data["pending"])
+        self.assertIsNotNone(response.data["fulfilled_at"])
+        self.assertEqual(self.client.post(url, {"medication_details": "A"}, format="json").status_code, 400)
+
+        self.client.force_authenticate(self.patient)
+        self.assertEqual(
+            self.client.post("/medi-kit/", {"doctor_id": self.other_doctor.pk}, format="json").status_code,
+            400,
+        )
+        response = self.client.post("/medi-kit/", {}, format="json")
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.data["pending"])
+        self.assertEqual(response.data["medication_details"], "Medicine A, 2 packs")
+        self.assertEqual(MediKit.objects.get(pk=kit_id).doctor_id, self.doctor.pk)
+
+        self.client.force_authenticate(self.doctor_user)
+        response = self.client.post(url, {"medication_details": "Medicine B"}, format="json")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["medication_details"], "Medicine B")
+
+    def test_eligible_doctors_are_based_on_own_non_cancelled_appointments(self):
+        Appointment.objects.create(
+            patient=self.patient, doctor=self.other_doctor,
+            scheduled_at=timezone.now(), status="cancelled",
+        )
+        Appointment.objects.create(
+            patient=self.other_patient, doctor=self.doctor,
+            scheduled_at=timezone.now(), status="cancelled",
+        )
+        self.client.force_authenticate(self.patient)
+        response = self.client.get("/medi-kit/")
+        self.assertEqual([doctor["id"] for doctor in response.data["doctors"]], [self.doctor.pk])
+        self.assertIsNone(response.data["kit"])
+        self.assertEqual(
+            self.client.post("/medi-kit/", {"doctor_id": self.other_doctor.pk}, format="json").status_code,
+            400,
+        )
+        self.assertEqual(self.client.post("/medi-kit/", {}, format="json").status_code, 400)
+
+    def test_kit_access_is_restricted_to_patient_and_chosen_doctor(self):
+        kit = MediKit.objects.create(patient=self.patient, doctor=self.doctor, requested_at=timezone.now())
+        url = f"/medi-kits/{kit.pk}/fulfill/"
+        self.assertEqual(self.client.get("/medi-kit/").status_code, 401)
+        self.client.force_authenticate(self.other_patient)
+        self.assertIsNone(self.client.get("/medi-kit/").data["kit"])
+        self.assertEqual(
+            self.client.post(url, {"medication_details": "A"}, format="json").status_code, 403
+        )
+        self.client.force_authenticate(self.other_doctor_user)
+        self.assertEqual(self.client.get("/medi-kits/").data, [])
+        self.assertEqual(
+            self.client.post(url, {"medication_details": "A"}, format="json").status_code, 404
+        )
+        self.assertEqual(self.client.get("/medi-kit/").status_code, 403)
 
 
 class CaseSheetNoteModeTests(TestCase):

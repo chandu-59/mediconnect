@@ -28,7 +28,9 @@ router.include_root_view = False
 
 urlpatterns = router.urls + [
 
-    
+    path('medi-kit/', PatientMediKitView.as_view(), name='patient-medi-kit'),
+    path('medi-kits/', DoctorMediKitView.as_view(), name='doctor-medi-kits'),
+    path('medi-kits/<int:pk>/fulfill/', FulfillMediKitView.as_view(), name='fulfill-medi-kit'),
 
     # Patient-specific
     path(

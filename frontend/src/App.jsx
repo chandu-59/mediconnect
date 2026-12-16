@@ -16,6 +16,7 @@ import Prescriptions from "./pages/Case_sheets/Prescriptions";
 import FollowUpsPage from "./pages/Case_sheets/FollowUpsPage";
 import ComplaintPage from "./pages/Case_sheets/ComplaintPage";
 import DoctorAvailabilityPage from "./pages/DoctorAvailabilityPage";
+import MediKitPage from "./pages/MediKitPage";
 // ✅ Redirect doctors/patients to the right start page after login
 function RoleBasedRedirect() {
   const { user } = useAuth();
@@ -54,6 +55,15 @@ export default function App() {
             element={
               <PrivateRoute roles={["patient", "doctor"]}>
                 <Dashboard />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/my-medi-kit"
+            element={
+              <PrivateRoute roles={["patient", "doctor"]}>
+                <MediKitPage />
               </PrivateRoute>
             }
           />

@@ -13,6 +13,7 @@ export default function Layout({ children }) {
 
         <nav className="nav-links">
           <Link to="/dashboard">Dashboard</Link>
+          <Link to="/my-medi-kit">Medi-Kit</Link>
 
           {user?.role === "doctor" && (
             <>

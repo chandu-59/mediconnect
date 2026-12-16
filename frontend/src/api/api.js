@@ -175,6 +175,25 @@ export const Api = {
     });
   },
 
+  getMediKit() {
+    return http(`${API_BASE}/medi-kit/`);
+  },
+  requestMediKit(data) {
+    return http(`${API_BASE}/medi-kit/`, {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+  listMediKits() {
+    return http(`${API_BASE}/medi-kits/`);
+  },
+  fulfillMediKit(id, medicationDetails) {
+    return http(`${API_BASE}/medi-kits/${id}/fulfill/`, {
+      method: "POST",
+      body: JSON.stringify({ medication_details: medicationDetails }),
+    });
+  },
+
   // --- Appointments ---
   listAppts() {
     return http(`${API_BASE}/appointments/`);
