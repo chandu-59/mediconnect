@@ -182,6 +182,19 @@ class Appointment(models.Model):
         ]
 
 
+class MediKit(models.Model):
+    patient = models.OneToOneField(
+        "patients.User", on_delete=models.CASCADE, related_name="medi_kit"
+    )
+    doctor = models.ForeignKey(
+        Doctor, on_delete=models.PROTECT, related_name="medi_kits"
+    )
+    requested_at = models.DateTimeField()
+    pending = models.BooleanField(default=True)
+    fulfilled_at = models.DateTimeField(null=True, blank=True)
+    medication_details = models.TextField(blank=True)
+
+
 # -------------------------
 # Case Sheet
 # -------------------------

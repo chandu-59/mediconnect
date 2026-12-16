@@ -1,7 +1,9 @@
 import logging
 
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Prefetch
+from django.shortcuts import get_object_or_404
 
 from rest_framework import viewsets, filters, status
 from rest_framework.decorators import action
@@ -9,6 +11,7 @@ from rest_framework.response import Response
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.views import APIView
 
 from patients.models import User as Patient
 
@@ -21,6 +24,7 @@ from .models import (
     ChiefComplaint,
     Prescription,
     FollowUp,
+    MediKit,
 )
 
 from .serializers import (
@@ -34,10 +38,103 @@ from .serializers import (
     PrescriptionSerializer,
     FollowUpSerializer,
     PatientTimelineSerializer,
+    MediKitSerializer,
+    MediKitRequestSerializer,
+    MediKitFulfillmentSerializer,
 )
 from .permissions import IsDoctor, IsPatient
 
 logger = logging.getLogger(__name__)
+
+
+class PatientMediKitView(APIView):
+    permission_classes = [IsAuthenticated, IsPatient]
+
+    def get(self, request):
+        kit = MediKit.objects.select_related("patient", "doctor").filter(
+            patient=request.user
+        ).first()
+        eligible_doctors = Appointment.objects.filter(
+            patient=request.user
+        ).exclude(status="cancelled").values("doctor_id")
+        doctors = Doctor.objects.filter(
+            is_active=True, pk__in=eligible_doctors
+        ).order_by("first_name", "last_name", "id").values("id", "first_name", "last_name")
+        return Response({
+            "kit": MediKitSerializer(kit).data if kit else None,
+            "doctors": list(doctors),
+        })
+
+    def post(self, request):
+        serializer = MediKitRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            patient = Patient.objects.select_for_update().get(pk=request.user.pk)
+            kit = MediKit.objects.select_related("patient", "doctor").filter(
+                patient=patient
+            ).first()
+            if kit:
+                if kit.pending:
+                    return Response(
+                        {"detail": "A Medi-Kit request is already pending."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                if "doctor_id" in serializer.validated_data:
+                    return Response(
+                        {"detail": "Renewals must go to the kit's doctor."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                kit.pending = True
+                kit.requested_at = timezone.now()
+                kit.save(update_fields=["pending", "requested_at"])
+            else:
+                doctor_id = serializer.validated_data.get("doctor_id")
+                if not doctor_id or not Appointment.objects.filter(
+                    patient=patient, doctor_id=doctor_id, doctor__is_active=True
+                ).exclude(status="cancelled").exists():
+                    return Response(
+                        {"detail": "Select a doctor from your non-cancelled appointments."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                kit = MediKit.objects.create(
+                    patient=patient, doctor_id=doctor_id, requested_at=timezone.now()
+                )
+        logger.info("Medi-Kit requested kit_id=%s patient_id=%s", kit.pk, request.user.pk)
+        return Response(MediKitSerializer(kit).data, status=status.HTTP_201_CREATED)
+
+
+class DoctorMediKitView(APIView):
+    permission_classes = [IsAuthenticated, IsDoctor]
+
+    def get(self, request):
+        kits = MediKit.objects.select_related("patient", "doctor").filter(
+            doctor_id=request.user.doctor_id
+        ).order_by("-pending", "-requested_at")
+        return Response(MediKitSerializer(kits, many=True).data)
+
+
+class FulfillMediKitView(APIView):
+    permission_classes = [IsAuthenticated, IsDoctor]
+
+    def post(self, request, pk):
+        serializer = MediKitFulfillmentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            kit = get_object_or_404(
+                MediKit.objects.select_for_update().select_related("patient", "doctor"),
+                pk=pk, doctor_id=request.user.doctor_id,
+            )
+            if not kit.pending:
+                return Response(
+                    {"detail": "There is no pending request for this kit."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            kit.medication_details = serializer.validated_data["medication_details"]
+            kit.fulfilled_at = timezone.now()
+            kit.pending = False
+            kit.save(update_fields=["medication_details", "fulfilled_at", "pending"])
+        logger.info("Medi-Kit fulfilled kit_id=%s doctor_user_id=%s", kit.pk, request.user.pk)
+        return Response(MediKitSerializer(kit).data)
 
 
 class AuditLogMixin:

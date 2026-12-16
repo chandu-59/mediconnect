@@ -14,7 +14,7 @@ urlpatterns = [
     path('patients/', include('patients.urls')),
     path('', TemplateView.as_view(template_name='index.html'), name='frontend'),
     re_path(
-        r'^(?:signup|doctor-login|doctor-signup|home|dashboard|doctors|patients(?:/new|/case-sheets/new|/timeline|/case-sheets/prescriptions|/[^/]+/complaint)?|doctor/availability|unauthorized)/?$',
+        r'^(?:signup|doctor-login|doctor-signup|home|dashboard|doctors|my-medi-kit|patients(?:/new|/case-sheets/new|/timeline|/case-sheets/prescriptions|/[^/]+/complaint)?|doctor/availability|unauthorized)/?$',
         TemplateView.as_view(template_name='index.html'),
         name='frontend-route',
     ),

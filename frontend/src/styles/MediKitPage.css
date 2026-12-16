@@ -1,0 +1,53 @@
+.medi-kit-page {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+.medi-kit-card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  margin: 16px 0;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.medi-kit-card form {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.medi-kit-card textarea,
+.medi-kit-card select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #aeb9ca;
+  border-radius: 6px;
+}
+
+.medi-kit-card textarea {
+  min-height: 90px;
+}
+
+.medi-kit-card button {
+  justify-self: start;
+  background: #2563eb;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.medi-kit-card button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.medi-kit-details {
+  white-space: pre-wrap;
+}
+
+.medi-kit-error { color: #b91c1c; }
+.medi-kit-success { color: #15803d; }

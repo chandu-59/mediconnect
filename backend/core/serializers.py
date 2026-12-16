@@ -12,6 +12,7 @@ from .models import (
     ChiefComplaint,
     Prescription,
     FollowUp,
+    MediKit,
 )
 
 from patients.models import User as Patient
@@ -24,6 +25,28 @@ VOICE_NOTE_FORMATS = {
     ".ogg": ({"audio/ogg", "application/ogg"}, b"OggS"),
     ".m4a": ({"audio/mp4", "audio/x-m4a"}, b"ftyp"),
 }
+
+
+class MediKitSerializer(serializers.ModelSerializer):
+    patient_name = serializers.CharField(source="patient.name", read_only=True)
+    patient_phone = serializers.CharField(source="patient.phone", read_only=True)
+    doctor_name = serializers.CharField(source="doctor.__str__", read_only=True)
+
+    class Meta:
+        model = MediKit
+        fields = [
+            "id", "patient", "patient_name", "patient_phone", "doctor_name", "requested_at",
+            "pending", "fulfilled_at", "medication_details",
+        ]
+        read_only_fields = fields
+
+
+class MediKitRequestSerializer(serializers.Serializer):
+    doctor_id = serializers.IntegerField(required=False, min_value=1)
+
+
+class MediKitFulfillmentSerializer(serializers.Serializer):
+    medication_details = serializers.CharField(max_length=10000, trim_whitespace=True)
 
 
 # =========================
