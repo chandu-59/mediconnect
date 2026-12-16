@@ -13,6 +13,7 @@ from .models import (
     Prescription,
     FollowUp,
     MediKit,
+    Notification,
 )
 
 from patients.models import User as Patient
@@ -38,6 +39,13 @@ class MediKitSerializer(serializers.ModelSerializer):
             "id", "patient", "patient_name", "patient_phone", "doctor", "doctor_name", "requested_at",
             "pending", "fulfilled_at", "medication_details",
         ]
+        read_only_fields = fields
+
+
+class NotificationSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Notification
+        fields = ["id", "kind", "message", "is_read", "created_at"]
         read_only_fields = fields
 
 

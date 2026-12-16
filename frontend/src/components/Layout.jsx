@@ -1,6 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
+import NotificationCenter from "./NotificationCenter";
 import "../styles/Layout.css";
 
 export default function Layout({ children }) {
@@ -38,6 +39,8 @@ export default function Layout({ children }) {
             </>
           )}
         </nav>
+
+        <NotificationCenter />
 
         <button className="logout-btn" onClick={logout}>
           Logout
