@@ -13,6 +13,7 @@ import PatientForm from "./components/PatientForm";
 import CaseSheetForm from "./pages/Case_sheets/CaseSheetForm";
 import PatientTimelinePage from "./pages/PatientTimelinePage";
 import Prescriptions from "./pages/Case_sheets/Prescriptions";
+import FollowUpsPage from "./pages/Case_sheets/FollowUpsPage";
 import ComplaintPage from "./pages/Case_sheets/ComplaintPage";
 import DoctorAvailabilityPage from "./pages/DoctorAvailabilityPage";
 // ✅ Redirect doctors/patients to the right start page after login
@@ -106,6 +107,15 @@ export default function App() {
             element={
               <PrivateRoute roles={["doctor"]}>
                 <Prescriptions />
+              </PrivateRoute>
+            }
+          />
+
+          <Route
+            path="/patients/case-sheets/follow-ups"
+            element={
+              <PrivateRoute roles={["doctor"]}>
+                <FollowUpsPage />
               </PrivateRoute>
             }
           />
