@@ -5,6 +5,9 @@ import ScribblePad from "../../components/ScribblePad";
 import VoiceDictation from "../../components/voice/VoiceDictation";
 import { Api } from "../../api/api";
 import "../../styles/ComplaintPage.css";
+import { createLogger } from "../../utils/logger";
+
+const log = createLogger("ComplaintPage");
 
 const NOTE_MODES = [
   { value: "typed", label: "Free-style typing" },
@@ -34,6 +37,7 @@ export default function ComplaintPage() {
   const [success, setSuccess] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [voiceNoteFile, setVoiceNoteFile] = useState(null);
+  const [dictationResetKey, setDictationResetKey] = useState(0);
   const [prescriptions, setPrescriptions] = useState([{ ...EMPTY_PRESCRIPTION }]);
   const [noteMode, setNoteMode] = useState("typed");
   const [hasScribble, setHasScribble] = useState(false);
@@ -76,6 +80,7 @@ export default function ComplaintPage() {
     setSelectedLabel("");
     setOpenDropdown(false);
     setVoiceNoteFile(null);
+    setDictationResetKey((k) => k + 1);
     setInterimText("");
     setPrescriptions([{ ...EMPTY_PRESCRIPTION }]);
     setError(null);
@@ -92,7 +97,7 @@ export default function ComplaintPage() {
         setAppointments(approved);
         setOpenDropdown(false);
       } catch (err) {
-        console.error("Failed to fetch appointments", err);
+        log.error("Failed to fetch appointments", err);
         setError("Unable to load appointments. Please refresh the page.");
       } finally {
         setLoadingAppts(false);
@@ -159,7 +164,7 @@ export default function ComplaintPage() {
       resetForm();
       setTimeout(() => setSuccess(false), 5000);
     } catch (err) {
-      console.error("Failed to save complaint", err);
+      log.error("Failed to save complaint", err);
       setError(
         err?.data?.error ||
           err?.data?.detail ||
@@ -391,6 +396,7 @@ export default function ComplaintPage() {
               }
               onInterimText={(text) => setInterimText(text)}
               onAudioCaptured={(file) => setVoiceNoteFile(file)}
+              resetKey={dictationResetKey}
             />
 
             <div className="voice-textarea-wrapper">

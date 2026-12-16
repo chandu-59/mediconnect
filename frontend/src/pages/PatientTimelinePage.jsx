@@ -3,6 +3,9 @@ import { useParams } from "react-router-dom";
 import Layout from "../components/Layout";
 import Timeline from "../components/Timeline";
 import { Api } from "../api/api";
+import { createLogger } from "../utils/logger";
+
+const log = createLogger("PatientTimelinePage");
 
 export default function PatientTimelinePage() {
   const { patientId } = useParams();
@@ -13,7 +16,7 @@ export default function PatientTimelinePage() {
      Api.getAllPatientsTimeline()
     .then(setPatients)
         .catch((err) => {
-          console.error("Failed to load timeline", err);
+          log.error("Failed to load timeline", err);
         })
       .finally(() => setLoading(false));
   }, []);

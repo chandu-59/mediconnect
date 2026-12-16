@@ -2,6 +2,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import Layout from "../../components/Layout";
 import { Api } from "../../api/api";
 import "../../styles/FollowUpsPage.css";
+import { createLogger } from "../../utils/logger";
+
+const log = createLogger("FollowUpsPage");
 
 const INITIAL_FORM = {
   date: new Date().toISOString().slice(0, 10),
@@ -34,7 +37,7 @@ export default function FollowUpsPage() {
         const data = await Api.listPatients();
         setPatients(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error("Failed to load patients", err);
+        log.error("Failed to load patients", err);
         setError("Unable to load patients.");
       } finally {
         setLoadingPatients(false);
@@ -58,7 +61,7 @@ export default function FollowUpsPage() {
       const data = await Api.listCaseSheetsByPatient(patientId);
       setCaseSheets(Array.isArray(data) ? data : []);
     } catch (err) {
-      console.error("Failed to load case sheets", err);
+      log.error("Failed to load case sheets", err);
       setError("Unable to load case sheets for selected patient.");
     } finally {
       setLoadingCaseSheets(false);
@@ -93,7 +96,7 @@ export default function FollowUpsPage() {
       }
       setPrescriptions(unique);
     } catch (err) {
-      console.error("Failed to load case details", err);
+      log.error("Failed to load case details", err);
       setError("Unable to load follow-up context for selected case sheet.");
       setFollowUps([]);
       setPrescriptions([]);
@@ -126,7 +129,7 @@ export default function FollowUpsPage() {
       }));
       await onSelectCaseSheet(selectedCaseSheetId);
     } catch (err) {
-      console.error("Failed to save follow-up", err);
+      log.error("Failed to save follow-up", err);
       setError(
         err?.data?.error ||
           err?.data?.detail ||

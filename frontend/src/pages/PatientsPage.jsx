@@ -3,6 +3,9 @@ import { Api } from "../api/api";
 import Layout from "../components/Layout";
 import { useAuth } from "../contexts/AuthContext";
 import { Link } from "react-router-dom";
+import { createLogger } from "../utils/logger";
+
+const log = createLogger("PatientsPage");
 
 export default function PatientsPage() {
   const { user } = useAuth();
@@ -13,7 +16,7 @@ export default function PatientsPage() {
       const data = await Api.listPatients();
       setPatients(data);
     } catch (err) {
-      console.error("Failed to load patients", err);
+      log.error("Failed to load patients", err);
     }
   };
 

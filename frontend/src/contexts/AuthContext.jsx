@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useState } from "react";
 import { Api } from "../api/api";
+import { createLogger } from "../utils/logger";
 
+const log = createLogger("auth");
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
@@ -18,6 +20,7 @@ export function AuthProvider({ children }) {
     setToken(res.access);
     localStorage.setItem("user", JSON.stringify({ ...res.user, role: "patient" }));
     localStorage.setItem("token", res.access);
+    log.info("Patient signed in", { user_id: res.user?.id });
   };
 
   // --- Doctor login ---
@@ -27,6 +30,7 @@ export function AuthProvider({ children }) {
     setToken(res.access);
     localStorage.setItem("user", JSON.stringify({ ...res.user, role: "doctor" }));
     localStorage.setItem("token", res.access);
+    log.info("Doctor signed in", { user_id: res.user?.id });
   };
 
   // --- Doctor signup ---
@@ -42,6 +46,7 @@ export function AuthProvider({ children }) {
 
   // --- Logout for both roles ---
   const logout = () => {
+    log.info("Signed out");
     setUser(null);
     setToken(null);
     localStorage.removeItem("user");
