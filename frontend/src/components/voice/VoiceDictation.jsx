@@ -6,7 +6,8 @@ const log = createLogger("VoiceDictation");
 export default function VoiceDictation({
   onFinalText,
   onInterimText,
-  onAudioCaptured
+  onAudioCaptured,
+  resetKey = 0
 }) {
   const [isListening, setIsListening] = useState(false);
   const [supported, setSupported] = useState(true);
@@ -14,6 +15,8 @@ export default function VoiceDictation({
   const mediaRecorderRef = useRef(null);
   const mediaStreamRef = useRef(null);
   const audioChunksRef = useRef([]);
+  const audioMimeRef = useRef("audio/webm");
+  const lastResetKeyRef = useRef(resetKey);
 
   const createRecognition = () => {
     const SpeechRecognition =
@@ -53,20 +56,44 @@ export default function VoiceDictation({
     };
 
     recognition.onend = () => {
-      stopAudioCapture();
+      pauseAudioCapture();
       setIsListening(false);
       if (onInterimText) onInterimText(""); // clear interim
     };
 
     recognition.onerror = () => {
-      stopAudioCapture();
+      pauseAudioCapture();
       setIsListening(false);
     };
 
     return recognition;
   };
 
+  // Emits the whole recording so far. Chunks come from one MediaRecorder,
+  // so concatenating them in order yields a single playable file.
+  const emitAudio = () => {
+    if (!audioChunksRef.current.length || !onAudioCaptured) return;
+
+    const mimeType = audioMimeRef.current;
+    const ext = mimeType.includes("ogg")
+      ? "ogg"
+      : mimeType.includes("mp4")
+      ? "m4a"
+      : "webm";
+
+    const blob = new Blob(audioChunksRef.current, { type: mimeType });
+    onAudioCaptured(
+      new File([blob], `voice-note-${Date.now()}.${ext}`, { type: mimeType })
+    );
+  };
+
   const startAudioCapture = async () => {
+    const existing = mediaRecorderRef.current;
+    if (existing) {
+      if (existing.state === "paused") existing.resume();
+      return;
+    }
+
     if (
       typeof navigator === "undefined" ||
       !navigator.mediaDevices?.getUserMedia ||
@@ -81,36 +108,17 @@ export default function VoiceDictation({
 
       const recorder = new MediaRecorder(stream);
       audioChunksRef.current = [];
+      audioMimeRef.current = recorder.mimeType || "audio/webm";
 
       recorder.ondataavailable = (event) => {
+        if (recorder !== mediaRecorderRef.current) return;
         if (event.data && event.data.size > 0) {
           audioChunksRef.current.push(event.data);
         }
       };
 
-      recorder.onstop = () => {
-        if (!audioChunksRef.current.length) {
-          if (onAudioCaptured) onAudioCaptured(null);
-          return;
-        }
-
-        const mimeType = recorder.mimeType || "audio/webm";
-        const ext = mimeType.includes("ogg")
-          ? "ogg"
-          : mimeType.includes("mp4")
-          ? "m4a"
-          : "webm";
-
-        const blob = new Blob(audioChunksRef.current, { type: mimeType });
-        const file = new File([blob], `voice-note-${Date.now()}.${ext}`, {
-          type: mimeType,
-        });
-
-        if (onAudioCaptured) {
-          onAudioCaptured(file);
-        }
-
-        audioChunksRef.current = [];
+      recorder.onpause = () => {
+        if (recorder === mediaRecorderRef.current) emitAudio();
       };
 
       mediaRecorderRef.current = recorder;
@@ -120,8 +128,21 @@ export default function VoiceDictation({
     }
   };
 
-  const stopAudioCapture = () => {
+  // Pausing keeps the recording (and the mic stream) so the next start resumes
+  // the same file instead of replacing it.
+  const pauseAudioCapture = () => {
     const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state !== "recording") return;
+
+    recorder.requestData();
+    recorder.pause();
+  };
+
+  const releaseAudioCapture = () => {
+    const recorder = mediaRecorderRef.current;
+    mediaRecorderRef.current = null;
+    audioChunksRef.current = [];
+
     if (recorder && recorder.state !== "inactive") {
       recorder.stop();
     }
@@ -130,24 +151,32 @@ export default function VoiceDictation({
       mediaStreamRef.current.getTracks().forEach((track) => track.stop());
       mediaStreamRef.current = null;
     }
-
-    mediaRecorderRef.current = null;
   };
 
   useEffect(() => {
     recognitionRef.current = createRecognition();
 
     return () => {
+      releaseAudioCapture();
       if (recognitionRef.current) {
         recognitionRef.current.stop();
       }
-      stopAudioCapture();
     };
   }, []);
 
+  useEffect(() => {
+    if (lastResetKeyRef.current === resetKey) return;
+    lastResetKeyRef.current = resetKey;
+
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+    releaseAudioCapture();
+    setIsListening(false);
+  }, [resetKey]);
+
   const startListening = async () => {
     if (isListening) return;
-    if (onAudioCaptured) onAudioCaptured(null);
     recognitionRef.current = createRecognition();
     recognitionRef.current.start();
     await startAudioCapture();
@@ -157,7 +186,7 @@ export default function VoiceDictation({
   const stopListening = () => {
     if (!recognitionRef.current) return;
     recognitionRef.current.stop();
-    stopAudioCapture();
+    pauseAudioCapture();
     setIsListening(false);
   };
 

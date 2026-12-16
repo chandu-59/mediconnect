@@ -37,6 +37,7 @@ export default function ComplaintPage() {
   const [success, setSuccess] = useState(false);
   const [interimText, setInterimText] = useState("");
   const [voiceNoteFile, setVoiceNoteFile] = useState(null);
+  const [dictationResetKey, setDictationResetKey] = useState(0);
   const [prescriptions, setPrescriptions] = useState([{ ...EMPTY_PRESCRIPTION }]);
   const [noteMode, setNoteMode] = useState("typed");
   const [hasScribble, setHasScribble] = useState(false);
@@ -79,6 +80,7 @@ export default function ComplaintPage() {
     setSelectedLabel("");
     setOpenDropdown(false);
     setVoiceNoteFile(null);
+    setDictationResetKey((k) => k + 1);
     setInterimText("");
     setPrescriptions([{ ...EMPTY_PRESCRIPTION }]);
     setError(null);
@@ -394,6 +396,7 @@ export default function ComplaintPage() {
               }
               onInterimText={(text) => setInterimText(text)}
               onAudioCaptured={(file) => setVoiceNoteFile(file)}
+              resetKey={dictationResetKey}
             />
 
             <div className="voice-textarea-wrapper">
