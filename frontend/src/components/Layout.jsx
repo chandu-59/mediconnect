@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import NotificationCenter from "./NotificationCenter";
@@ -6,6 +6,7 @@ import "../styles/Layout.css";
 
 export default function Layout({ children }) {
   const { user, logout } = useAuth();
+  const [patientMenuOpen, setPatientMenuOpen] = useState(false);
 
   return (
     <div className="dashboard-grid">
@@ -20,12 +21,17 @@ export default function Layout({ children }) {
             <>
               <Link to="/doctor/availability">Availability</Link>
 
-              <div className="dropdown">
-                <button type="button" className="dropdown-trigger">
+              <div className={`dropdown ${patientMenuOpen ? "open" : ""}`}>
+                <button
+                  type="button"
+                  className="dropdown-trigger"
+                  aria-expanded={patientMenuOpen}
+                  onClick={() => setPatientMenuOpen((open) => !open)}
+                >
                   Patients <span className="caret">v</span>
                 </button>
 
-                <div className="dropdown-menu">
+                <div className="dropdown-menu" onClick={() => setPatientMenuOpen(false)}>
                   <Link to="/patients">Patient List</Link>
                   <Link to="/patients/new">New Patient</Link>
                   <div className="dropdown-divider"></div>

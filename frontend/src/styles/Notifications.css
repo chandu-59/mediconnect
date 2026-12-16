@@ -41,7 +41,7 @@
   position: absolute;
   right: 0;
   top: calc(100% + 10px);
-  width: 340px;
+  width: min(340px, calc(100vw - 24px));
   max-height: 420px;
   overflow-y: auto;
   background: var(--white);
@@ -73,6 +73,17 @@
   margin: 0;
   text-align: center;
   color: #6b7280;
+}
+
+.notif-section-title {
+  margin: 0;
+  padding: 10px 16px 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+  background: #f8fafc;
 }
 
 .notif-list {
@@ -121,6 +132,7 @@
   gap: 12px;
   z-index: 1200;
   width: 320px;
+  max-width: calc(100vw - 24px);
 }
 
 .notif-toast {
@@ -133,6 +145,7 @@
   border-radius: 12px;
   box-shadow: var(--shadow-lg);
   color: #1f2937;
+  cursor: pointer;
   animation: notif-slide-in 0.3s ease-out;
 }
 
@@ -167,5 +180,28 @@
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+/* On phones the header is a full-width row, so the panel spans it */
+@media (max-width: 640px) {
+  .notif-wrapper {
+    position: static;
+    margin-right: 0;
+  }
+
+  .notif-panel {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100vh - 120px);
+  }
+
+  .notif-toast-stack {
+    top: 84px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: none;
   }
 }

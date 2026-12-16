@@ -1,6 +1,8 @@
 import uuid
-from django.db import models
+from django.db import IntegrityError, models, transaction
 from django.utils import timezone
+
+MAX_CODE_ATTEMPTS = 20
 import os
 from django.utils.text import slugify
 
@@ -163,14 +165,28 @@ class Appointment(models.Model):
 
     created_at = models.DateTimeField(auto_now_add=True)
 
+    @staticmethod
+    def _generate_code():
+        ist_time = timezone.localtime()
+        return ist_time.strftime("%d%m%y%H%M%S") + uuid.uuid4().hex[:2]
+
     def save(self, *args, **kwargs):
-        if not self.appointment_code:
-            ist_time = timezone.localtime()
-            self.appointment_code = (
-                ist_time.strftime("%d%m%y%H%M%S")
-                + uuid.uuid4().hex[:2]
-            )
-        super().save(*args, **kwargs)
+        if self.appointment_code:
+            return super().save(*args, **kwargs)
+
+        # Only 256 suffixes exist per second, so retry on collision.
+        for _ in range(MAX_CODE_ATTEMPTS):
+            self.appointment_code = self._generate_code()
+            if Appointment.objects.filter(appointment_code=self.appointment_code).exists():
+                continue
+            try:
+                with transaction.atomic():
+                    return super().save(*args, **kwargs)
+            except IntegrityError:
+                # Another request took the code between the check and the insert.
+                if not Appointment.objects.filter(appointment_code=self.appointment_code).exists():
+                    raise
+        raise RuntimeError("Could not generate a unique appointment code.")
 
     def __str__(self):
         return f"Appt → {self.doctor} @ {self.scheduled_at}"
