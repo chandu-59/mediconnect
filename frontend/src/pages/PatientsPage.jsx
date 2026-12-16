@@ -30,8 +30,8 @@ export default function PatientsPage() {
         <div className="card" style={{ gridColumn: "1 / -1" }}>
           <h3>Patients</h3>
 
-          <div style={{ overflowX: "auto" }}>
-            <table>
+          <div className="table-wrap">
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>ID</th>
@@ -46,20 +46,20 @@ export default function PatientsPage() {
                 {patients.length > 0 ? (
                   patients.map((p) => (
                     <tr key={p.id}>
-                      <td>
+                      <td data-label="ID">
                         <Link to={`/patients/${p.id}/complaint`}>
                           {p.id}
                         </Link>
                       </td>
-                      <td>{p.name}</td>
-                      <td>{p.date_of_birth || "-"}</td>
-                      <td>{p.phone || "-"}</td>
-                      <td>{p.email || "-"}</td>
+                      <td data-label="Name">{p.name}</td>
+                      <td data-label="DOB">{p.date_of_birth || "-"}</td>
+                      <td data-label="Phone">{p.phone || "-"}</td>
+                      <td data-label="Email">{p.email || "-"}</td>
                     </tr>
                   ))
                 ) : (
                   <tr>
-                    <td colSpan="5" style={{ textAlign: "center" }}>
+                    <td colSpan="5" className="data-table-empty">
                       No patients found
                     </td>
                   </tr>

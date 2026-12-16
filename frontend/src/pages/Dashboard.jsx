@@ -451,57 +451,19 @@ const handleApprove = useCallback(
           )}
 
           <div className="card">
-            <div
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-                marginBottom: "20px",
-                flexWrap: "wrap",
-                gap: "16px",
-              }}
-            >
-              <h3 style={{ margin: 0 }}>{user?.role === "patient" ? "My Appointments" : "Patient Appointments"}</h3>
+            <div className="appt-toolbar">
+              <h3>{user?.role === "patient" ? "My Appointments" : "Patient Appointments"}</h3>
               {user?.role === "patient" && (
                 <button className="btn btn-primary" type="button" onClick={() => setShowMediKit(true)}>
                   💊 My Medi-Kit
                 </button>
               )}
 
-              {/* Search Bar (Doctor only) */}
               {user?.role === "doctor" && (
-                <div
-                  style={{
-                    display: "flex",
-                    gap: "12px",
-                    flex: "1",
-                    justifyContent: "flex-end",
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                  }}
-                >
-                  {/* Items Per Page Selector */}
-                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                    <label
-                      htmlFor="itemsPerPage"
-                      style={{ fontSize: "0.9rem", color: "var(--gray-700)", whiteSpace: "nowrap" }}
-                    >
-                      Show:
-                    </label>
-                    <select
-                      id="itemsPerPage"
-                      value={itemsPerPage}
-                      onChange={handleItemsPerPageChange}
-                      style={{
-                        padding: "8px 32px 8px 12px",
-                        border: "2px solid var(--gray-200)",
-                        borderRadius: "8px",
-                        fontSize: "0.9rem",
-                        background: "var(--gray-50)",
-                        cursor: "pointer",
-                        transition: "all 0.2s ease",
-                      }}
-                    >
+                <div className="appt-toolbar-controls">
+                  <div className="appt-page-size">
+                    <label htmlFor="itemsPerPage">Show:</label>
+                    <select id="itemsPerPage" value={itemsPerPage} onChange={handleItemsPerPageChange}>
                       <option value="5">5</option>
                       <option value="10">10</option>
                       <option value="15">15</option>
@@ -511,64 +473,32 @@ const handleApprove = useCallback(
                     </select>
                   </div>
 
-    {/* Search Bar */}
-                <div style={{ position: "relative", flex: "1", maxWidth: "400px" }}>
-                  <input
-                    type="text"
-                    placeholder="Search by patient name or phone..."
-                    value={searchTerm}
-                    onChange={handleSearchChange}
-                    className="search-input"
-                    style={{
-                      width: "100%",
-                      padding: "10px 16px 10px 40px",
-                      border: "2px solid var(--gray-200)",
-                      borderRadius: "10px",
-                      fontSize: "0.95rem",
-                      transition: "all 0.2s ease",
-                      background:
-                        "var(--gray-50) url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"%236b7280\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35\"/></svg>') no-repeat 12px center",
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = "var(--primary-blue)";
-                      e.target.style.background =
-                        "var(--white) url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"%232563eb\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35\"/></svg>') no-repeat 12px center";
-                      e.target.style.boxShadow = "0 0 0 4px rgba(37, 99, 235, 0.1)";
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = "var(--gray-200)";
-                      e.target.style.background =
-                        "var(--gray-50) url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"%236b7280\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.35-4.35\"/></svg>') no-repeat 12px center";
-                      e.target.style.boxShadow = "none";
-                    }}
-                  />
-                  {searchTerm && (
-                    <button
-                      onClick={() => {
-                        setSearchTerm("");
-                        setCurrentPage(1);
-                      }}
-                      style={{
-                        position: "absolute",
-                        right: "12px",
-                        top: "50%",
-                        transform: "translateY(-50%)",
-                        background: "none",
-                        border: "none",
-                        color: "var(--gray-500)",
-                        cursor: "pointer",
-                        fontSize: "1.2rem",
-                        padding: "4px",
-                        lineHeight: 1,
-                      }}
-                      title="Clear search"
-                    >
-                      ✕
-                    </button>
-                  )}
+                  <div className="appt-search">
+                    <input
+                      type="search"
+                      placeholder="Search patient name or phone"
+                      aria-label="Search appointments by patient name or phone"
+                      value={searchTerm}
+                      onChange={handleSearchChange}
+                      className="search-input"
+                    />
+                    {searchTerm && (
+                      <button
+                        type="button"
+                        className="appt-search-clear"
+                        onClick={() => {
+                          setSearchTerm("");
+                          setCurrentPage(1);
+                        }}
+                        title="Clear search"
+                        aria-label="Clear search"
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
-
-            </div>)}
+              )}
             </div>
 
             {loading && <div className="loading-text">Loading appointments...</div>}
@@ -607,14 +537,14 @@ const handleApprove = useCallback(
                           tabIndex={0}
                           aria-label={`View appointment ${a.appointment_code || a.id}`}
                         >
-                          <td>
+                          <td data-label="Doctor">
                             <strong>{a.doctor_name}</strong>
                           </td>
-                          <td>{formatDateTime(a.scheduled_at)}</td>
-                          <td>
+                          <td data-label="Date & Time">{formatDateTime(a.scheduled_at)}</td>
+                          <td data-label="Status">
                             <span className={statusClass(a.status)}>{a.status}</span>
                           </td>
-                          <td>
+                          <td data-label="Contact">
                             <button
                               className="icon-btn whatsapp-btn"
                               onClick={(event) => {
@@ -628,7 +558,7 @@ const handleApprove = useCallback(
                               <WhatsappIcon size={24} variant="filled" />
                             </button>
                           </td>
-                          <td>
+                          <td data-label="Details">
                             <button
                               type="button"
                               className="appointment-details-button"
@@ -762,7 +692,6 @@ const handleApprove = useCallback(
                     </span>
                   </div>
                 )}
-                <br />
                 {searchTerm && (
                   <div
                     style={{
@@ -792,11 +721,11 @@ const handleApprove = useCallback(
                       {paginatedAppointments.length > 0 ? (
                         paginatedAppointments.map((a) => (
                           <tr key={a.id}>
-                            <td>
+                            <td data-label="Patient">
                               <strong>{a.patient_name}</strong>
                             </td>
 
-                            <td>
+                            <td data-label="Scheduled">
                               <div style={{ display: "flex", flexDirection: "column", gap: "6px", minWidth: 0 }}>
                                 <div style={{ fontWeight: "500", fontSize: "0.9rem" }}>
                                     {formatScheduledLabel(a.scheduled_at)}
@@ -836,11 +765,11 @@ const handleApprove = useCallback(
                               </div>
                             </td>
 
-                            <td>
+                            <td data-label="Status">
                               <span className={statusClass(a.status)}>{a.status}</span>
                             </td>
 
-                            <td>
+                            <td data-label="Actions">
                               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", alignItems: "center" }}>
                                 {a.status?.toLowerCase() !== "approved" && a.status?.toLowerCase() !== "done" && (
                                   <button
@@ -848,7 +777,7 @@ const handleApprove = useCallback(
                                     disabled={!!saving[a.id]}
                                     className="btn btn-sm btn-success"
                                     title="Approve appointment"
-                                    style={{ color: "var(--black)",fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap" }}
+                                    style={{ fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap" }}
                                   >
                                     {saving[a.id] ? "..." : "✓ Approve"}
                                   </button>
@@ -860,7 +789,7 @@ const handleApprove = useCallback(
                                     disabled={!!saving[a.id]}
                                     className="btn btn-sm btn-danger"
                                     title="Cancel appointment"
-                                    style={{ color: "var(--black)", fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap" }}
+                                    style={{ fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap" }}
                                   >
                                     ✕ Cancel
                                   </button>
@@ -872,7 +801,7 @@ const handleApprove = useCallback(
                                   disabled={!!saving[a.id]}
                                   className="btn btn-sm btn-success"
                                   title="Mark as completed"
-                                  style={{ fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap", color: "var(--black)" }}
+                                  style={{ fontSize: "0.8rem", padding: "6px 10px", whiteSpace: "nowrap" }}
                                 >
                                   ✔️ Complete
                                 </button>

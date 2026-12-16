@@ -101,9 +101,8 @@ const violatesAvailability =
   form.doctor && form.scheduled_at && !isWithinDoctorAvailability()
 
   return (
-    <div className="form-container">
+    <div className="appointment-form-wrap">
     <form onSubmit={onSubmit} className="appointment-form">
-      <h2 className="form-title">🩺 Create Appointment</h2>
 {/* all are required fields */}
       <div>
         <label className="label">Doctor</label>
@@ -175,7 +174,6 @@ const violatesAvailability =
           onChange={onChange}
         />
       </div>
-      <br />
 
       <button className="btn-primary" type="submit" disabled={submitting || isPast}>
         {submitting ? "Creating..." : "Create Appointment"}
